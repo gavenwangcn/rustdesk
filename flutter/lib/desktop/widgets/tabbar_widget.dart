@@ -129,6 +129,26 @@ class DesktopTabController {
     }
   }
 
+  void insertScreenWall(TabInfo tab) {
+    if (!isDesktop) return;
+    if (state.value.tabs.any((e) => e.key == tab.key)) return;
+    state.update((val) {
+      val!.tabs.insert(0, tab);
+      val.selected += 1;
+    });
+    state.value.scrollController.itemCount = state.value.tabs.length;
+    // add() already scheduled jumpToPage(old index). Land on the remote tab
+    // after that timer, without calling onSelected.
+    final index = state.value.selected;
+    Future.delayed(const Duration(milliseconds: 100), () {
+      final pageController = state.value.pageController;
+      if (!pageController.hasClients) return;
+      if (state.value.selected != index) return;
+      if (index < 0 || index >= state.value.tabs.length) return;
+      pageController.jumpToPage(index);
+    });
+  }
+
   void remove(int index) {
     if (!isDesktop) return;
     final len = state.value.tabs.length;
@@ -187,6 +207,7 @@ class DesktopTabController {
     for (int i = 0; i < state.value.tabs.length; i++) {
       final tab = state.value.tabs[i];
       if (tab.key == key) {
+        if (!isCamera && tab.page is! RemotePage) continue;
         final ffi = isCamera
             ? (tab.page as ViewCameraPage).ffi
             : (tab.page as RemotePage).ffi;

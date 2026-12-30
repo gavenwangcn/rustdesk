@@ -10,6 +10,8 @@ import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/models/input_model.dart';
 import 'package:flutter_hbb/models/state_model.dart';
 import 'package:flutter_hbb/desktop/pages/remote_page.dart';
+import 'package:flutter_hbb/desktop/pages/screen_wall.dart';
+import 'package:flutter_hbb/desktop/pages/screen_wall_page.dart';
 import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/desktop/widgets/material_mod_popup_menu.dart'
@@ -52,6 +54,24 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
 
   var connectionMap = RxList<Widget>.empty(growable: true);
 
+  int get _remoteCount => tabController.state.value.tabs
+      .where((t) => t.page is RemotePage)
+      .length;
+
+  bool get _showScreenWall => isWindows && bind.mainIsInstalled();
+
+  void _ensureScreenWall() {
+    if (!_showScreenWall) return;
+    tabController.insertScreenWall(TabInfo(
+      key: kScreenWallTabKey,
+      label: 'Screen Wall',
+      selectedIcon: Icons.grid_view,
+      unselectedIcon: Icons.grid_view,
+      closable: false,
+      page: ScreenWallPage(tabController: tabController),
+    ));
+  }
+
   _ConnectionTabPageState(Map<String, dynamic> params) {
     RemoteCountState.init();
     peerId = params['id'];
@@ -66,11 +86,11 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
     if (peerId != null) {
       ConnectionTypeState.init(peerId!);
       tabController.onSelected = (id) {
-        final remotePage = tabController.widget(id);
-        if (remotePage is RemotePage) {
-          final ffi = remotePage.ffi;
-          bind.setCurSessionId(sessionId: ffi.sessionId);
+        final page = tabController.widget(id);
+        if (page is! RemotePage) {
+          return;
         }
+        bind.setCurSessionId(sessionId: page.ffi.sessionId);
         WindowController.fromWindowId(params['windowId'])
             .setTitle(getWindowNameWithId(id));
         UnreadChatCountState.find(id).value = 0;
@@ -105,6 +125,7 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
           isSharedPassword: params['isSharedPassword'],
         ),
       ));
+      _ensureScreenWall();
       _update_remote_count();
     }
     tabController.onRemoved = (_, id) => onRemoveId(id);
@@ -117,12 +138,19 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
 
     if (!_isScreenRectSet) {
       Future.delayed(Duration.zero, () {
+        final tabs = tabController.state.value.tabs;
+        String? peerId;
+        for (final tab in tabs) {
+          if (tab.page is RemotePage) {
+            peerId = tab.key;
+            break;
+          }
+        }
+        peerId ??= tabs.isEmpty ? null : tabs[0].key;
         restoreWindowPosition(
           WindowType.RemoteDesktop,
           windowId: windowId(),
-          peerId: tabController.state.value.tabs.isEmpty
-              ? null
-              : tabController.state.value.tabs[0].key,
+          peerId: peerId,
           display: _display,
         );
       });
@@ -140,6 +168,7 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             _RelativeMouseModeHint(tabController: tabController),
+            if (_showScreenWall) const _ScreenWallSlotMenu(),
             const AddButton(),
           ],
         ),
@@ -199,10 +228,13 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
                 if (e.kind != ui.PointerDeviceKind.mouse) {
                   return;
                 }
-                final remotePage = tabController.state.value.tabs
+                final page = tabController.state.value.tabs
                     .firstWhere((tab) => tab.key == key)
-                    .page as RemotePage;
-                if (remotePage.ffi.ffiModel.pi.isSet.isTrue && e.buttons == 2) {
+                    .page;
+                if (page is! RemotePage) {
+                  return;
+                }
+                if (page.ffi.ffiModel.pi.isSet.isTrue && e.buttons == 2) {
                   showRightMenu(
                     (CancelFunc cancelFunc) {
                       return _tabMenuBuilder(key, cancelFunc);
@@ -246,9 +278,13 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
   Widget _tabMenuBuilder(String key, CancelFunc cancelFunc) {
     final List<MenuEntryBase<String>> menu = [];
     const EdgeInsets padding = EdgeInsets.only(left: 8.0, right: 5.0);
-    final remotePage = tabController.state.value.tabs
+    final page = tabController.state.value.tabs
         .firstWhere((tab) => tab.key == key)
-        .page as RemotePage;
+        .page;
+    if (page is! RemotePage) {
+      return const SizedBox.shrink();
+    }
+    final remotePage = page;
     final ffi = remotePage.ffi;
     final pi = ffi.ffiModel.pi;
     final perms = ffi.ffiModel.permissions;
@@ -269,7 +305,7 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
       ),
     ]);
 
-    if (tabController.state.value.tabs.length > 1) {
+    if (_remoteCount > 1) {
       final splitAction = MenuEntryButton<String>(
         childBuilder: (TextStyle? style) => Text(
           translate('Move tab to new window'),
@@ -360,6 +396,7 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
   }
 
   void onRemoveId(String id) async {
+    if (id == kScreenWallTabKey) return;
     if (tabController.state.value.tabs.isEmpty) {
       // Keep calling until the window status is hidden.
       //
@@ -391,10 +428,12 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
   }
 
   Future<bool> handleWindowCloseButton() async {
-    final connLength = tabController.length;
+    final connLength = _remoteCount;
     if (connLength == 1) {
+      final remote = tabController.state.value.tabs
+          .firstWhere((tab) => tab.page is RemotePage);
       if (await desktopTryShowTabAuditDialogCloseCancelled(
-        id: tabController.state.value.tabs[0].key,
+        id: remote.key,
         tabController: tabController,
       )) {
         return false;
@@ -419,7 +458,7 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
   }
 
   _update_remote_count() =>
-      RemoteCountState.find().value = tabController.length;
+      RemoteCountState.find().value = _remoteCount;
 
   Future<dynamic> _remoteMethodHandler(call, fromWindowId) async {
     debugPrint(
@@ -436,7 +475,7 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
       final display = args['display'];
       final displays = args['displays'];
       final screenRect = parseParamScreenRect(args);
-      final prePeerCount = tabController.length;
+      final prePeerCount = _remoteCount;
       Future.delayed(Duration.zero, () async {
         if (stateGlobal.fullscreen.isTrue) {
           await WindowController.fromWindowId(windowId()).setFullscreen(false);
@@ -479,6 +518,7 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
           isSharedPassword: args['isSharedPassword'],
         ),
       ));
+      _ensureScreenWall();
     } else if (call.method == kWindowDisableGrabKeyboard) {
       // ???
     } else if (call.method == "onDestroy") {
@@ -502,11 +542,13 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
       return jumpOk;
     } else if (call.method == kWindowEventGetRemoteList) {
       return tabController.state.value.tabs
+          .where((e) => e.key != kScreenWallTabKey)
           .map((e) => e.key)
           .toList()
           .join(',');
     } else if (call.method == kWindowEventGetSessionIdList) {
       return tabController.state.value.tabs
+          .where((e) => e.page is RemotePage)
           .map((e) => '${e.key},${(e.page as RemotePage).ffi.sessionId}')
           .toList()
           .join(';');
@@ -530,8 +572,11 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
         tabController.closeBy(id);
       }
     } else if (call.method == kWindowEventRemoteWindowCoords) {
-      final remotePage =
-          tabController.state.value.selectedTabInfo.page as RemotePage;
+      final page = tabController.state.value.selectedTabInfo.page;
+      if (page is! RemotePage) {
+        return returnValue;
+      }
+      final remotePage = page;
       final ffi = remotePage.ffi;
       final displayRect = ffi.ffiModel.displaysRect();
       if (displayRect != null) {
@@ -558,6 +603,85 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
     }
     _update_remote_count();
     return returnValue;
+  }
+}
+
+class _ScreenWallSlotMenu extends StatefulWidget {
+  const _ScreenWallSlotMenu();
+
+  @override
+  State<_ScreenWallSlotMenu> createState() => _ScreenWallSlotMenuState();
+}
+
+class _ScreenWallSlotMenuState extends State<_ScreenWallSlotMenu> {
+  @override
+  void initState() {
+    super.initState();
+    ensureScreenWallSlotMode();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final mode = screenWallSlotMode.value;
+      return Listener(
+        onPointerDown: (e) {
+          if (e.kind != ui.PointerDeviceKind.mouse || e.buttons != 1) {
+            return;
+          }
+          showRightMenu(
+            (cancel) => _menu(cancel, mode),
+            target: e.position,
+          );
+        },
+        child: Padding(
+          padding: const EdgeInsets.only(right: 4),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('$mode', style: const TextStyle(fontSize: 13)),
+              Icon(
+                Icons.arrow_drop_down,
+                size: 18,
+                color: MyTheme.tabbar(context).unSelectedIconColor,
+              ),
+            ],
+          ),
+        ),
+      );
+    });
+  }
+
+  Widget _menu(CancelFunc cancel, int mode) {
+    const padding = EdgeInsets.only(left: 8.0, right: 5.0);
+    MenuEntryButton<String> entry(int value) {
+      return MenuEntryButton<String>(
+        childBuilder: (style) => Text(
+          '$value',
+          style: style?.copyWith(
+            fontWeight: mode == value ? FontWeight.w700 : FontWeight.normal,
+          ),
+        ),
+        proc: () => setScreenWallSlotMode(value),
+        padding: padding,
+        dismissOnClicked: true,
+        dismissCallback: cancel,
+      );
+    }
+
+    final menu = <MenuEntryBase<String>>[entry(12), entry(16)];
+    return mod_menu.PopupMenu<String>(
+      items: menu
+          .map((item) => item.build(
+              context,
+              const MenuConfig(
+                commonColor: _MenuTheme.blueColor,
+                height: _MenuTheme.height,
+                dividerHeight: _MenuTheme.dividerHeight,
+              )))
+          .expand((i) => i)
+          .toList(),
+    );
   }
 }
 

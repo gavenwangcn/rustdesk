@@ -25,6 +25,7 @@ import './popup_menu.dart';
 import './kb_layout_type_chooser.dart';
 import 'package:flutter_hbb/utils/scale.dart';
 import 'package:flutter_hbb/common/widgets/custom_scale_base.dart';
+import 'package:flutter_hbb/desktop/pages/screen_wall.dart';
 
 enum _ToolbarEdge { top, right, bottom, left }
 
@@ -1784,6 +1785,7 @@ class _DisplayMenuState extends State<_DisplayMenu> {
         if (ffi.connType == ConnType.defaultConn) cursorToggles(),
         Divider(),
         toggles(),
+        if (isWindows && bind.mainIsInstalled()) _screenWallSyncMenu(),
       ];
       // privacy mode
       final privacyModeState = PrivacyModeState.find(id);
@@ -1824,6 +1826,38 @@ class _DisplayMenuState extends State<_DisplayMenu> {
       color: _ToolbarTheme.blueColor,
       hoverColor: _ToolbarTheme.hoverBlueColor,
       menuChildrenGetter: menuChildrenGetter,
+    );
+  }
+
+  Widget _screenWallSyncMenu() {
+    ensureScreenWallSyncMode();
+    return _SubmenuButton(
+      ffi: widget.ffi,
+      child: Text(translate('Screen wall keyboard and mouse sync')),
+      menuChildren: [
+        RdoMenuButton<int>(
+          value: 1,
+          groupValue: screenWallSyncMode.value,
+          onChanged: (value) {
+            if (value == null) return;
+            setScreenWallSyncMode(value);
+            setState(() {});
+          },
+          child: Text(translate('Mode 1')),
+          ffi: widget.ffi,
+        ),
+        RdoMenuButton<int>(
+          value: 2,
+          groupValue: screenWallSyncMode.value,
+          onChanged: (value) {
+            if (value == null) return;
+            setScreenWallSyncMode(value);
+            setState(() {});
+          },
+          child: Text(translate('Mode 2')),
+          ffi: widget.ffi,
+        ),
+      ],
     );
   }
 
