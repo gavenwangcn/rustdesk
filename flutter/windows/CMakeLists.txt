@@ -107,6 +107,15 @@ set(RUSTDESK_LIB "../../target/${RUSTDESK_LIB_BUILD_TYPE}/librustdesk.dll")
 install(FILES "${RUSTDESK_LIB}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
 COMPONENT Runtime RENAME librustdesk.dll)
 
+set(YOLO_RUNTIME_DIR "${CMAKE_SOURCE_DIR}/../../res/yolo")
+install(FILES
+  "${YOLO_RUNTIME_DIR}/yolo11s_best.onnx"
+  "${YOLO_RUNTIME_DIR}/onnxruntime.dll"
+  "${YOLO_RUNTIME_DIR}/onnxruntime_providers_shared.dll"
+  "${YOLO_RUNTIME_DIR}/dxkm.sys"
+  DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
+  COMPONENT Runtime)
+
 # Fully re-copy the assets directory on each build to avoid having stale files
 # from a previous install.
 set(FLUTTER_ASSET_DIR_NAME "flutter_assets")

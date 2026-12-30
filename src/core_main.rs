@@ -318,6 +318,18 @@ pub fn core_main() -> Option<CoreMainAction> {
                 #[cfg(windows)]
                 hbb_common::allow_err!(crate::platform::windows::uninstall_cert());
                 return None;
+            } else if args[0] == "--install-dxkm" {
+                #[cfg(windows)]
+                if let Err(err) = crate::server::dxkm::install_and_start() {
+                    log::error!("Failed to install dxkm driver: {}", err);
+                }
+                return None;
+            } else if args[0] == "--uninstall-dxkm" {
+                #[cfg(windows)]
+                if let Err(err) = crate::server::dxkm::uninstall_driver() {
+                    log::error!("Failed to uninstall dxkm driver: {}", err);
+                }
+                return None;
             } else if args[0] == "--install-idd" {
                 #[cfg(windows)]
                 if crate::virtual_display_manager::is_virtual_display_supported() {

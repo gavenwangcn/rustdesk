@@ -75,6 +75,14 @@ void main() {
     expect(screenWallSyncModeOf('8'), 1);
   });
 
+  test('screen wall mouse mode is 2 or 3 only when stored as 2 or 3', () {
+    expect(screenWallMouseModeOf('1'), 1);
+    expect(screenWallMouseModeOf('2'), 2);
+    expect(screenWallMouseModeOf('3'), 3);
+    expect(screenWallMouseModeOf(''), 1);
+    expect(screenWallMouseModeOf('8'), 1);
+  });
+
   test('screen wall maps a point by each remote size', () {
     final mapped = screenWallMapPoint(
       const Offset(50, 25),

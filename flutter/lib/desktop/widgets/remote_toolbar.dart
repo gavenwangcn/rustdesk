@@ -1831,6 +1831,7 @@ class _DisplayMenuState extends State<_DisplayMenu> {
 
   Widget _screenWallSyncMenu() {
     ensureScreenWallSyncMode();
+    ensureScreenWallMouseMode();
     return _SubmenuButton(
       ffi: widget.ffi,
       child: Text(translate('Screen wall keyboard and mouse sync')),
@@ -1855,6 +1856,40 @@ class _DisplayMenuState extends State<_DisplayMenu> {
             setState(() {});
           },
           child: Text(translate('Mode 2')),
+          ffi: widget.ffi,
+        ),
+        Divider(),
+        RdoMenuButton<int>(
+          value: 1,
+          groupValue: screenWallMouseMode.value,
+          onChanged: (value) {
+            if (value == null) return;
+            setScreenWallMouseMode(value);
+            setState(() {});
+          },
+          child: Text(translate('Normal mode')),
+          ffi: widget.ffi,
+        ),
+        RdoMenuButton<int>(
+          value: 2,
+          groupValue: screenWallMouseMode.value,
+          onChanged: (value) {
+            if (value == null) return;
+            setScreenWallMouseMode(value);
+            setState(() {});
+          },
+          child: Text(translate('YOLO correction')),
+          ffi: widget.ffi,
+        ),
+        RdoMenuButton<int>(
+          value: 3,
+          groupValue: screenWallMouseMode.value,
+          onChanged: (value) {
+            if (value == null) return;
+            setScreenWallMouseMode(value);
+            setState(() {});
+          },
+          child: Text(translate('YOLO correction only')),
           ffi: widget.ffi,
         ),
       ],

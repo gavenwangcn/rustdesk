@@ -4237,6 +4237,20 @@ impl Connection<'_> {
                             }
                         }
                     }
+                    #[cfg(windows)]
+                    Some(misc::Union::YoloCursorFix(fix)) => {
+                        if self.peer_keyboard_enabled() {
+                            log::info!(
+                                "yolo: received cursor fix ({}, {}) button={}",
+                                fix.x,
+                                fix.y,
+                                fix.button
+                            );
+                            crate::server::yolo_cursor::request_fix(fix.x, fix.y, fix.button);
+                        } else {
+                            log::warn!("yolo: cursor fix ignored, keyboard is disabled");
+                        }
+                    }
                     _ => {}
                 },
                 Some(message::Union::AudioFrame(frame)) => {

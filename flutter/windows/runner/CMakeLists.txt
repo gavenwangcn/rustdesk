@@ -38,3 +38,19 @@ target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.
 add_dependencies(${BINARY_NAME} flutter_assemble)
+
+set(YOLO_RUNTIME_DIR "${CMAKE_SOURCE_DIR}/../../res/yolo")
+add_custom_command(TARGET ${BINARY_NAME} POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "${YOLO_RUNTIME_DIR}/yolo11s_best.onnx"
+    "$<TARGET_FILE_DIR:${BINARY_NAME}>/yolo11s_best.onnx"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "${YOLO_RUNTIME_DIR}/onnxruntime.dll"
+    "$<TARGET_FILE_DIR:${BINARY_NAME}>/onnxruntime.dll"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "${YOLO_RUNTIME_DIR}/onnxruntime_providers_shared.dll"
+    "$<TARGET_FILE_DIR:${BINARY_NAME}>/onnxruntime_providers_shared.dll"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "${YOLO_RUNTIME_DIR}/dxkm.sys"
+    "$<TARGET_FILE_DIR:${BINARY_NAME}>/dxkm.sys"
+)

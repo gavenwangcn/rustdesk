@@ -5,8 +5,10 @@ import 'package:get/get.dart';
 
 const kScreenWallTabKey = '__screen_wall__';
 const kScreenWallSyncOptionKey = 'screen-wall-input-sync';
+const kScreenWallMouseOptionKey = 'screen-wall-mouse-mode';
 
 final RxInt screenWallSyncMode = 1.obs;
+final RxInt screenWallMouseMode = 1.obs;
 
 int screenWallCellCount(int mode) {
   if (mode == 16) return 16;
@@ -24,6 +26,12 @@ int screenWallSlotModeOf(String stored) {
 
 int screenWallSyncModeOf(String stored) => stored == '2' ? 2 : 1;
 
+int screenWallMouseModeOf(String stored) {
+  if (stored == '2') return 2;
+  if (stored == '3') return 3;
+  return 1;
+}
+
 var _screenWallSyncLoaded = false;
 
 void ensureScreenWallSyncMode() {
@@ -37,6 +45,21 @@ void setScreenWallSyncMode(int mode) {
   final next = mode == 2 ? 2 : 1;
   bind.mainSetLocalOption(key: kScreenWallSyncOptionKey, value: '$next');
   screenWallSyncMode.value = next;
+}
+
+var _screenWallMouseLoaded = false;
+
+void ensureScreenWallMouseMode() {
+  if (_screenWallMouseLoaded) return;
+  _screenWallMouseLoaded = true;
+  screenWallMouseMode.value = screenWallMouseModeOf(
+      bind.mainGetLocalOption(key: kScreenWallMouseOptionKey));
+}
+
+void setScreenWallMouseMode(int mode) {
+  final next = screenWallMouseModeOf('$mode');
+  bind.mainSetLocalOption(key: kScreenWallMouseOptionKey, value: '$next');
+  screenWallMouseMode.value = next;
 }
 
 Offset screenWallClampPopup(Offset pos, Size page, Size popup) {

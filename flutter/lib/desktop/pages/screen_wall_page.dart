@@ -60,6 +60,7 @@ class _ScreenWallPageState extends State<ScreenWallPage> {
     super.initState();
     ensureScreenWallSlotMode();
     ensureScreenWallSyncMode();
+    ensureScreenWallMouseMode();
   }
 
   @override
@@ -125,6 +126,9 @@ class _ScreenWallPageState extends State<ScreenWallPage> {
                     onSelected: (value) {
                       if (value == 'sync1') setScreenWallSyncMode(1);
                       if (value == 'sync2') setScreenWallSyncMode(2);
+                      if (value == 'mouse1') setScreenWallMouseMode(1);
+                      if (value == 'mouse2') setScreenWallMouseMode(2);
+                      if (value == 'mouse3') setScreenWallMouseMode(3);
                       if (value == 'slot6') setScreenWallSlotMode(6);
                       if (value == 'slot12') setScreenWallSlotMode(12);
                       if (value == 'slot16') setScreenWallSlotMode(16);
@@ -144,6 +148,26 @@ class _ScreenWallPageState extends State<ScreenWallPage> {
                         value: 'sync2',
                         checked: screenWallSyncMode.value == 2,
                         child: Text(translate('Mode 2')),
+                      ),
+                      const PopupMenuDivider(),
+                      PopupMenuItem(
+                        enabled: false,
+                        child: Text(translate('Screen wall mouse mode')),
+                      ),
+                      CheckedPopupMenuItem(
+                        value: 'mouse1',
+                        checked: screenWallMouseMode.value == 1,
+                        child: Text(translate('Normal mode')),
+                      ),
+                      CheckedPopupMenuItem(
+                        value: 'mouse2',
+                        checked: screenWallMouseMode.value == 2,
+                        child: Text(translate('YOLO correction')),
+                      ),
+                      CheckedPopupMenuItem(
+                        value: 'mouse3',
+                        checked: screenWallMouseMode.value == 3,
+                        child: Text(translate('YOLO correction only')),
                       ),
                       const PopupMenuDivider(),
                       CheckedPopupMenuItem(

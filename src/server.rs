@@ -56,6 +56,9 @@ pub mod rdp_input;
 pub mod dbus;
 #[cfg(not(target_os = "android"))]
 pub mod input_service;
+pub mod yolo_cursor;
+#[cfg(target_os = "windows")]
+pub mod dxkm;
 } else {
 mod clipboard_service {
 pub const NAME: &'static str = "";
@@ -674,6 +677,8 @@ pub async fn start_server(is_server: bool, no_server: bool) {
         }
         #[cfg(windows)]
         base::platform::windows::start_cpu_performance_monitor();
+        #[cfg(windows)]
+        yolo_cursor::preload();
     });
 
     if is_server {
@@ -727,6 +732,13 @@ pub async fn start_server(is_server: bool, no_server: bool) {
             log::warn!("drm: could not spawn the availability warm ({err}); skipping it");
         }
         input_service::fix_key_down_timeout_loop();
+        #[cfg(windows)]
+        {
+            let _ = hbb_common::tokio::task::spawn_blocking(|| {
+                yolo_cursor::wait_ready(Duration::from_secs(60));
+            })
+            .await;
+        }
         #[cfg(target_os = "linux")]
         if input_service::wayland_use_uinput() {
             allow_err!(input_service::setup_uinput(0, 1920, 0, 1080).await);

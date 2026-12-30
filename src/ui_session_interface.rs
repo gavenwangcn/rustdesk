@@ -1,7 +1,7 @@
 use crate::{
     common::{get_supported_keyboard_modes, is_keyboard_mode_supported},
     input::{
-        MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_TYPE_DOWN, MOUSE_TYPE_MASK,
+        MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_TYPE_DOWN, MOUSE_TYPE_MASK, MOUSE_TYPE_MOVE,
         MOUSE_TYPE_TRACKPAD, MOUSE_TYPE_UP, MOUSE_TYPE_WHEEL,
     },
     ui_interface::use_texture_render,
@@ -40,6 +40,11 @@ use std::{
     time::SystemTime,
 };
 use uuid::Uuid;
+
+#[cfg(windows)]
+lazy_static::lazy_static! {
+    static ref LAST_MOUSE_POS: Mutex<HashMap<String, (i32, i32)>> = Mutex::new(HashMap::new());
+}
 
 use crate::client::io_loop::Remote;
 use crate::client::{
@@ -781,6 +786,53 @@ impl<T: InvokeUiSession> Session<T> {
         self.send(Data::Message(msg_out));
     }
 
+    #[cfg(windows)]
+    fn maybe_send_yolo_cursor_fix(&self, mask: i32, x: i32, y: i32) {
+        let event_type = mask & MOUSE_TYPE_MASK;
+        let buttons = mask >> 3;
+        if event_type == MOUSE_TYPE_MOVE || x != 0 || y != 0 {
+            if let Ok(mut last) = LAST_MOUSE_POS.lock() {
+                last.insert(self.lc.read().unwrap().get_id().to_owned(), (x, y));
+            }
+        }
+        if event_type != MOUSE_TYPE_UP {
+            return;
+        }
+        if buttons != MOUSE_BUTTON_LEFT && buttons != MOUSE_BUTTON_RIGHT {
+            return;
+        }
+        let mouse_mode = crate::get_local_option("screen-wall-mouse-mode");
+        if mouse_mode != "2" && mouse_mode != "3" {
+            return;
+        }
+        let (fx, fy) = if x != 0 || y != 0 {
+            (x, y)
+        } else if let Ok(last) = LAST_MOUSE_POS.lock() {
+            match last.get(self.lc.read().unwrap().get_id()).copied() {
+                Some(pos) => pos,
+                None => {
+                    log::warn!("yolo: click has no coordinates, skip cursor fix");
+                    return;
+                }
+            }
+        } else {
+            log::warn!("yolo: last mouse position lock failed");
+            return;
+        };
+        let button = if buttons == MOUSE_BUTTON_RIGHT { 2 } else { 1 };
+        log::info!("yolo: send cursor fix ({}, {}) button={}", fx, fy, button);
+        let mut misc = Misc::new();
+        misc.set_yolo_cursor_fix(YoloCursorFix {
+            x: fx,
+            y: fy,
+            button,
+            ..Default::default()
+        });
+        let mut msg_out = Message::new();
+        msg_out.set_misc(misc);
+        self.send(Data::Message(msg_out));
+    }
+
     pub fn send_chat(&self, text: String) {
         let mut misc = Misc::new();
         misc.set_chat_message(ChatMessage {
@@ -1285,7 +1337,18 @@ impl<T: InvokeUiSession> Session<T> {
             }
         }
 
-        send_mouse(mask, x, y, alt, ctrl, shift, command, self);
+        let buttons = mask >> 3;
+        #[cfg(windows)]
+        let skip_native_click = crate::get_local_option("screen-wall-mouse-mode") == "3"
+            && (event_type == MOUSE_TYPE_DOWN || event_type == MOUSE_TYPE_UP)
+            && (buttons == MOUSE_BUTTON_LEFT || buttons == MOUSE_BUTTON_RIGHT);
+        #[cfg(not(windows))]
+        let skip_native_click = false;
+        if !skip_native_click {
+            send_mouse(mask, x, y, alt, ctrl, shift, command, self);
+        }
+        #[cfg(windows)]
+        self.maybe_send_yolo_cursor_fix(mask, x, y);
         // on macos, ctrl + left button down = right button down, up won't emit, so we need to
         // emit up myself if peer is not macos
         // to-do: how about ctrl + left from win to macos
