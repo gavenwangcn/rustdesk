@@ -22,6 +22,13 @@ pub struct DetectBox {
     pub score: f32,
 }
 
+pub(crate) const MIN_VC_RUNTIME_MAJOR: u32 = 14;
+pub(crate) const MIN_VC_RUNTIME_MINOR: u32 = 40;
+
+pub(crate) fn vc_runtime_is_sufficient(major: u32, minor: u32) -> bool {
+    major > MIN_VC_RUNTIME_MAJOR || (major == MIN_VC_RUNTIME_MAJOR && minor >= MIN_VC_RUNTIME_MINOR)
+}
+
 pub fn scale_error(err: i32, gain: f32) -> i32 {
     if err == 0 {
         return 0;
@@ -169,16 +176,18 @@ mod windows_impl {
             windef::HDC,
         },
         um::{
-            libloaderapi::{GetProcAddress, LoadLibraryW},
+            libloaderapi::{GetModuleFileNameW, GetModuleHandleW, GetProcAddress, LoadLibraryW},
             wingdi::{
                 BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject,
                 GetDIBits, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, CAPTUREBLT,
                 DIB_RGB_COLORS, HGDI_ERROR, RGBQUAD, SRCCOPY,
             },
             winuser::{
-                GetDC, GetSystemMetrics, ReleaseDC, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
+                GetDC, GetSystemMetrics, MessageBoxW, ReleaseDC, MB_ICONWARNING, MB_OK,
+                MB_SETFOREGROUND, MB_TOPMOST, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
                 SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
             },
+            winver::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW, VS_FIXEDFILEINFO},
         },
     };
 
@@ -291,7 +300,146 @@ mod windows_impl {
         candidates.into_iter().find(|p| p.is_file())
     }
 
+    fn wide_name(name: &str) -> Vec<u16> {
+        OsStr::new(name)
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect()
+    }
+
+    fn file_version(path: &std::path::Path) -> Option<(u32, u32)> {
+        let wide = wide(path);
+        unsafe {
+            let size = GetFileVersionInfoSizeW(wide.as_ptr(), ptr::null_mut());
+            if size == 0 {
+                return None;
+            }
+            let mut data = vec![0u8; size as usize];
+            if GetFileVersionInfoW(wide.as_ptr(), 0, size, data.as_mut_ptr() as *mut _) == 0 {
+                return None;
+            }
+            let mut value = ptr::null_mut();
+            let mut len: DWORD = 0;
+            let root = wide_name("\\");
+            if VerQueryValueW(
+                data.as_ptr() as *const _,
+                root.as_ptr(),
+                &mut value,
+                &mut len,
+            ) == 0
+                || value.is_null()
+                || (len as usize) < std::mem::size_of::<VS_FIXEDFILEINFO>()
+            {
+                return None;
+            }
+            let info = &*(value as *const VS_FIXEDFILEINFO);
+            Some((info.dwFileVersionMS >> 16, info.dwFileVersionMS & 0xffff))
+        }
+    }
+
+    fn loaded_module_path(name: &str) -> Option<PathBuf> {
+        let wide = wide_name(name);
+        unsafe {
+            let module = GetModuleHandleW(wide.as_ptr());
+            if module.is_null() {
+                return None;
+            }
+            let mut buf = vec![0u16; 512];
+            let n = GetModuleFileNameW(module, buf.as_mut_ptr(), buf.len() as DWORD);
+            if n == 0 {
+                return None;
+            }
+            Some(PathBuf::from(String::from_utf16_lossy(&buf[..n as usize])))
+        }
+    }
+
+    fn crt_dll_path(name: &str) -> Option<PathBuf> {
+        if let Some(path) = loaded_module_path(name) {
+            return Some(path);
+        }
+        if let Some(dir) = exe_dir() {
+            let local = dir.join(name);
+            if local.is_file() {
+                return Some(local);
+            }
+        }
+        let system_root = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
+        let system = PathBuf::from(system_root).join("System32").join(name);
+        if system.is_file() {
+            Some(system)
+        } else {
+            None
+        }
+    }
+
+    fn vc_redist_install_command() -> String {
+        let (url, file) = if cfg!(target_arch = "aarch64") {
+            (
+                "https://aka.ms/vc14/vc_redist.arm64.exe",
+                "vc_redist.arm64.exe",
+            )
+        } else {
+            ("https://aka.ms/vc14/vc_redist.x64.exe", "vc_redist.x64.exe")
+        };
+        format!(
+            "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$out = Join-Path $env:TEMP '{file}'; Invoke-WebRequest -Uri '{url}' -OutFile $out; Start-Process -FilePath $out -ArgumentList '/install','/passive','/norestart' -Wait\""
+        )
+    }
+
+    fn notify_yolo_vc_runtime_unavailable(detail: &str) {
+        static SHOWN: Once = Once::new();
+        SHOWN.call_once(|| {
+            if crate::is_server() {
+                return;
+            }
+            let title = crate::lang::translate("YOLO is unavailable".to_owned());
+            let text = format!(
+                "{}\n\n{}\n\n{}\n\n{}",
+                crate::lang::translate("yolo-vc-runtime-tip".to_owned()),
+                vc_redist_install_command(),
+                crate::lang::translate("yolo-vc-runtime-restart-tip".to_owned()),
+                detail
+            );
+            let text_w: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+            let title_w: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
+            unsafe {
+                MessageBoxW(
+                    ptr::null_mut(),
+                    text_w.as_ptr(),
+                    title_w.as_ptr(),
+                    MB_OK | MB_ICONWARNING | MB_SETFOREGROUND | MB_TOPMOST,
+                );
+            }
+        });
+    }
+
+    fn ensure_onnx_vc_runtime() -> Result<(), String> {
+        let path = crt_dll_path("msvcp140.dll").ok_or_else(|| {
+            "msvcp140.dll not found; install Microsoft Visual C++ 2015-2022 Redistributable"
+                .to_string()
+        })?;
+        let (major, minor) = file_version(&path).ok_or_else(|| {
+            format!(
+                "cannot read version of {}; install Microsoft Visual C++ 2015-2022 Redistributable",
+                path.display()
+            )
+        })?;
+        if !vc_runtime_is_sufficient(major, minor) {
+            return Err(format!(
+                "Visual C++ runtime {}.{} at {} is too old for onnxruntime; install Microsoft Visual C++ 2015-2022 Redistributable",
+                major,
+                minor,
+                path.display()
+            ));
+        }
+        Ok(())
+    }
+
     fn load_engine() -> Result<Engine, String> {
+        if let Err(err) = ensure_onnx_vc_runtime() {
+            notify_yolo_vc_runtime_unavailable(&err);
+            return Err(err);
+        }
         let dll = find_runtime_file("onnxruntime.dll")
             .ok_or_else(|| "onnxruntime.dll not found beside the program".to_string())?;
         let model = find_runtime_file("yolo11s_best.onnx")
@@ -1013,5 +1161,18 @@ mod tests {
         let hit = decode_yolo_output(&output, lb, 0.25).expect("box");
         assert_eq!(hit.0, 90);
         assert_eq!(hit.1, 75);
+    }
+
+    #[test]
+    fn vc_runtime_rejects_2019_14_22() {
+        assert!(!vc_runtime_is_sufficient(14, 22));
+        assert!(!vc_runtime_is_sufficient(14, 29));
+    }
+
+    #[test]
+    fn vc_runtime_accepts_vs2022_runtime() {
+        assert!(vc_runtime_is_sufficient(14, 40));
+        assert!(vc_runtime_is_sufficient(14, 52));
+        assert!(vc_runtime_is_sufficient(15, 0));
     }
 }

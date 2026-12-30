@@ -11,6 +11,13 @@
 
 		<Property Id="LAUNCH_TRAY_APP" Value="Y" />
 
+		<Property Id="VCRUNTIME_X64_MINOR" Secure="yes">
+			<RegistrySearch Id="VcRuntimeX64Minor" Root="HKLM" Key="SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64" Name="Minor" Type="raw" />
+		</Property>
+		<Property Id="VCRUNTIME_ARM64_MINOR" Secure="yes">
+			<RegistrySearch Id="VcRuntimeArm64Minor" Root="HKLM" Key="SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\ARM64" Name="Minor" Type="raw" />
+		</Property>
+
 		<!--
 		Support entries shown when clicking "Click here for support information"
 		in Control Panel's Add/Remove Programs https://learn.microsoft.com/en-us/windows/win32/msi/property-reference

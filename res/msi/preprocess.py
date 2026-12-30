@@ -460,6 +460,120 @@ def prepare_resources():
         return False
 
 
+VC_RUNTIME_DLLS = (
+    "msvcp140.dll",
+    "msvcp140_1.dll",
+    "vcruntime140.dll",
+    "vcruntime140_1.dll",
+)
+YOLO_RUNTIME_FILES = (
+    "onnxruntime.dll",
+    "onnxruntime_providers_shared.dll",
+    "yolo11s_best.onnx",
+    "dxkm.sys",
+)
+
+
+def copy_if_missing(src, dst):
+    if src.is_file() and not dst.exists():
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+        return True
+    return dst.exists()
+
+
+def dll_file_version(path):
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        size = ctypes.windll.version.GetFileVersionInfoSizeW(str(path), None)
+        if not size:
+            return None
+        data = ctypes.create_string_buffer(size)
+        if not ctypes.windll.version.GetFileVersionInfoW(str(path), 0, size, data):
+            return None
+        lptr = ctypes.c_void_p()
+        llen = wintypes.UINT()
+        if not ctypes.windll.version.VerQueryValueW(
+            data, "\\", ctypes.byref(lptr), ctypes.byref(llen)
+        ):
+            return None
+
+        class VS_FIXEDFILEINFO(ctypes.Structure):
+            _fields_ = [
+                ("dwSignature", wintypes.DWORD),
+                ("dwStrucVersion", wintypes.DWORD),
+                ("dwFileVersionMS", wintypes.DWORD),
+                ("dwFileVersionLS", wintypes.DWORD),
+                ("dwProductVersionMS", wintypes.DWORD),
+                ("dwProductVersionLS", wintypes.DWORD),
+                ("dwFileFlagsMask", wintypes.DWORD),
+                ("dwFileFlags", wintypes.DWORD),
+                ("dwFileOS", wintypes.DWORD),
+                ("dwFileType", wintypes.DWORD),
+                ("dwFileSubtype", wintypes.DWORD),
+                ("dwFileDateMS", wintypes.DWORD),
+                ("dwFileDateLS", wintypes.DWORD),
+            ]
+
+        info = ctypes.cast(lptr, ctypes.POINTER(VS_FIXEDFILEINFO)).contents
+        return (info.dwFileVersionMS >> 16, info.dwFileVersionMS & 0xFFFF)
+    except Exception:
+        return None
+
+
+def prepare_windows_runtime_payload(dist_dir):
+    yolo_dir = Path(sys.argv[0]).parent.joinpath("../yolo")
+    for name in YOLO_RUNTIME_FILES:
+        copy_if_missing(yolo_dir.joinpath(name), dist_dir.joinpath(name))
+
+    system32 = Path(os_system32())
+    msvcp = system32.joinpath("msvcp140.dll")
+    version = dll_file_version(msvcp) if msvcp.is_file() else None
+    if version and (version[0] > 14 or (version[0] == 14 and version[1] >= 40)):
+        for name in VC_RUNTIME_DLLS:
+            copy_if_missing(system32.joinpath(name), dist_dir.joinpath(name))
+    else:
+        print(
+            "Warning: skip bundling Visual C++ runtime DLLs; build machine runtime is older than 14.40"
+        )
+
+    redist_dst = Path(sys.argv[0]).parent.joinpath("Package/Resources/vc_redist.exe")
+    redist_dst.parent.mkdir(parents=True, exist_ok=True)
+    if redist_dst.is_file() and redist_dst.stat().st_size > 0:
+        return True
+
+    machine = platform.machine().lower()
+    if machine in ("arm64", "aarch64"):
+        url = "https://aka.ms/vc14/vc_redist.arm64.exe"
+    else:
+        url = "https://aka.ms/vc14/vc_redist.x64.exe"
+    print(f"Downloading {url} -> {redist_dst}")
+    try:
+        import urllib.request
+
+        urllib.request.urlretrieve(url, redist_dst)
+    except Exception as err:
+        print(f"Error: failed to download Visual C++ redistributable: {err}")
+        return False
+    if not redist_dst.is_file() or redist_dst.stat().st_size == 0:
+        print(f"Error: Visual C++ redistributable missing at {redist_dst}")
+        return False
+    return True
+
+
+def os_system32():
+    windir = Path(os_environ_windir())
+    return windir.joinpath("System32")
+
+
+def os_environ_windir():
+    import os
+
+    return os.environ.get("SystemRoot") or os.environ.get("WINDIR") or r"C:\Windows"
+
+
 def init_global_vars(dist_dir, app_name, args):
     dist_app = dist_dir.joinpath(app_name + ".exe")
 
@@ -535,6 +649,10 @@ if __name__ == "__main__":
 
     if not prepare_resources():
         sys.exit(-1)
+
+    if platform.system() == "Windows":
+        if not prepare_windows_runtime_payload(dist_dir):
+            sys.exit(-1)
 
     if not init_global_vars(dist_dir, app_name, args):
         sys.exit(-1)

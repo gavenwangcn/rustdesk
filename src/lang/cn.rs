@@ -842,5 +842,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Normal mode", "正常模式"),
         ("YOLO correction", "YOLO矫正"),
         ("YOLO correction only", "单YOLO矫正"),
+        ("YOLO is unavailable", "YOLO 功能不可用"),
+        ("yolo-vc-runtime-tip", "当前 Visual C++ 运行库缺失或低于 14.40。升级完成前 YOLO 不可用。请以管理员身份打开 PowerShell，运行以下命令下载并安装升级包："),
+        ("yolo-vc-runtime-restart-tip", "升级完成后，请重新启动 RustDesk，YOLO 才会可用。"),
     ].iter().cloned().collect();
 }

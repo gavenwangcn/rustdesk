@@ -296,5 +296,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("wayland-drm-tip", "For unattended access on Wayland, try DRM screen capture, or use X11 if it does not work."),
         ("login-wayland-drm-tip", "To access the Wayland login screen, try DRM screen capture or switch it to X11."),
         ("unicode-input-tip", "Capture Unicode text sent by tools such as KeePassXC Auto-Type. Requires input source 1."),
+        ("yolo-vc-runtime-tip", "The current Visual C++ runtime is missing or older than 14.40. YOLO stays unavailable until the runtime is upgraded. Open PowerShell as Administrator and run this command to download and install the upgrade package:"),
+        ("yolo-vc-runtime-restart-tip", "After the upgrade finishes, restart RustDesk to enable YOLO."),
     ].iter().cloned().collect();
 }

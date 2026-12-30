@@ -842,5 +842,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Normal mode", ""),
         ("YOLO correction", ""),
         ("YOLO correction only", ""),
+        ("YOLO is unavailable", ""),
+        ("yolo-vc-runtime-tip", ""),
+        ("yolo-vc-runtime-restart-tip", ""),
     ].iter().cloned().collect();
 }

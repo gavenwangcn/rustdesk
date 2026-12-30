@@ -58,6 +58,8 @@
 
 			<Custom Action="InstallDxkm" Before="InstallFinalize" Condition="NOT (Installed AND REMOVE AND NOT UPGRADINGPRODUCTCODE)" />
 
+			<Custom Action="InstallVcRedist" Before="InstallDxkm" Condition="NOT (Installed AND REMOVE AND NOT UPGRADINGPRODUCTCODE) AND ((NOT VCRUNTIME_X64_MINOR OR VCRUNTIME_X64_MINOR &lt; &quot;#40&quot;) AND (NOT VCRUNTIME_ARM64_MINOR OR VCRUNTIME_ARM64_MINOR &lt; &quot;#40&quot;))" />
+
 			<Custom Action="CustomActionHello" Before="InstallFinalize" />
 
 			<!--Shortcut is in InstallValidate section. So we just let it be created, then try delete if stopping service.-->
