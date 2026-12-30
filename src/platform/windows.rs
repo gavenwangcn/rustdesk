@@ -697,6 +697,9 @@ async fn run_service(_arguments: Vec<OsString>) -> ResultType<()> {
 
     let mut session_id = unsafe { get_current_session(share_rdp()) };
     log::info!("session id {}", session_id);
+    if let Err(err) = crate::server::dxkm::prepare_for_service() {
+        log::error!("dxkm: driver init before server start failed: {}", err);
+    }
     let mut h_process = launch_server(session_id, true).await.unwrap_or(NULL);
     let mut incoming = ipc::new_listener(crate::POSTFIX_SERVICE).await?;
     let mut stored_usid = None;
@@ -3468,6 +3471,7 @@ taskkill /F /IM {app_name}.exe{filter}
 {tray_shortcut_commands}
 copy /Y \"%RUSTDESK_OUTPUT_DIR%\\{app_name} Tray.lnk\" \"%PROGRAMDATA%\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\\"
 {import_config}
+\"{exe}\" --install-dxkm
 {create_service}
     ",
         import_config = get_import_config(exe),

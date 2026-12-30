@@ -54,6 +54,9 @@ class _DesktopHomePageState extends State<DesktopHomePage>
   final RxBool _block = false.obs;
 
   final GlobalKey _childKey = GlobalKey();
+  final _yoloTestLogController = TextEditingController();
+  Timer? _yoloTestTimer;
+  bool _yoloTestBusy = false;
 
   @override
   Widget build(BuildContext context) {
@@ -142,7 +145,10 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                     children: children,
                   ),
                 ),
-                Expanded(child: Container())
+                if (isWindows)
+                  Expanded(child: buildYoloCursorMoveTest(context))
+                else
+                  Expanded(child: Container())
               ],
             ),
             if (isOutgoingOnly)
@@ -176,6 +182,96 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         ),
       ),
     );
+  }
+
+  Widget buildYoloCursorMoveTest(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ElevatedButton(
+            onPressed: _yoloTestBusy ? null : _startYoloCursorMoveTest,
+            child: const Text(
+              '测试鼠标矫正移动',
+              textAlign: TextAlign.center,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: TextField(
+              controller: _yoloTestLogController,
+              readOnly: true,
+              maxLines: null,
+              expands: true,
+              textAlignVertical: TextAlignVertical.top,
+              style: const TextStyle(fontSize: 11, height: 1.3),
+              decoration: const InputDecoration(
+                isDense: true,
+                border: OutlineInputBorder(),
+                contentPadding: EdgeInsets.all(6),
+                hintText: '点击按钮后显示鼠标矫正移动日志',
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _startYoloCursorMoveTest() async {
+    _yoloTestTimer?.cancel();
+    setState(() {
+      _yoloTestBusy = true;
+      _yoloTestLogController.text = '开始测试鼠标矫正移动...';
+    });
+    try {
+      await bind.mainSetCommon(key: 'yolo-cursor-move-test', value: '');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _yoloTestBusy = false;
+        _yoloTestLogController.text = '启动测试失败: $e';
+      });
+      return;
+    }
+    _yoloTestTimer = Timer.periodic(const Duration(milliseconds: 300), (_) {
+      _pollYoloCursorMoveTest();
+    });
+    await _pollYoloCursorMoveTest();
+  }
+
+  Future<void> _pollYoloCursorMoveTest() async {
+    try {
+      final log = bind.mainGetCommonSync(key: 'yolo-cursor-move-test-log');
+      final busy =
+          bind.mainGetCommonSync(key: 'yolo-cursor-move-test-busy') == 'true';
+      if (!mounted) return;
+      setState(() {
+        if (log.isNotEmpty) {
+          _yoloTestLogController.text = log;
+        } else if (!busy) {
+          _yoloTestLogController.text = '测试未产生日志，请确认本机 YOLO 与驱动可用';
+        }
+        _yoloTestBusy = busy;
+      });
+      _yoloTestLogController.selection = TextSelection.collapsed(
+        offset: _yoloTestLogController.text.length,
+      );
+      if (!busy) {
+        _yoloTestTimer?.cancel();
+        _yoloTestTimer = null;
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _yoloTestTimer?.cancel();
+      _yoloTestTimer = null;
+      setState(() {
+        _yoloTestBusy = false;
+        _yoloTestLogController.text =
+            '${_yoloTestLogController.text}\n读取日志失败: $e';
+      });
+    }
   }
 
   buildRightPane(BuildContext context) {
@@ -892,6 +988,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     _uniLinksSubscription?.cancel();
     Get.delete<RxBool>(tag: 'stop-service');
     _updateTimer?.cancel();
+    _yoloTestTimer?.cancel();
+    _yoloTestLogController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

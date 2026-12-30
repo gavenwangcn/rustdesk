@@ -46,6 +46,28 @@ lazy_static::lazy_static! {
     static ref LAST_MOUSE_POS: Mutex<HashMap<String, (i32, i32)>> = Mutex::new(HashMap::new());
 }
 
+#[cfg(windows)]
+thread_local! {
+    static SCREEN_WALL_POPUP_MOUSE: std::cell::Cell<bool> = std::cell::Cell::new(false);
+}
+
+#[cfg(all(windows, feature = "flutter"))]
+pub fn set_screen_wall_popup_mouse(active: bool) {
+    SCREEN_WALL_POPUP_MOUSE.with(|flag| flag.set(active));
+}
+
+#[cfg(windows)]
+fn screen_wall_popup_mouse() -> bool {
+    SCREEN_WALL_POPUP_MOUSE.with(|flag| flag.get())
+}
+
+#[cfg(windows)]
+fn screen_wall_mouse_mode() -> i32 {
+    crate::get_local_option("screen-wall-mouse-mode")
+        .parse::<i32>()
+        .unwrap_or(1)
+}
+
 use crate::client::io_loop::Remote;
 use crate::client::{
     check_if_retry, handle_hash, handle_login_error, handle_login_from_ui, handle_test_delay,
@@ -801,8 +823,11 @@ impl<T: InvokeUiSession> Session<T> {
         if buttons != MOUSE_BUTTON_LEFT && buttons != MOUSE_BUTTON_RIGHT {
             return;
         }
-        let mouse_mode = crate::get_local_option("screen-wall-mouse-mode");
-        if mouse_mode != "2" && mouse_mode != "3" {
+        let mode = screen_wall_mouse_mode();
+        if !crate::server::yolo_cursor::yolo_enabled_for_screen_wall_popup(
+            mode,
+            screen_wall_popup_mouse(),
+        ) {
             return;
         }
         let (fx, fy) = if x != 0 || y != 0 {
@@ -826,6 +851,7 @@ impl<T: InvokeUiSession> Session<T> {
             x: fx,
             y: fy,
             button,
+            mode,
             ..Default::default()
         });
         let mut msg_out = Message::new();
@@ -1339,12 +1365,15 @@ impl<T: InvokeUiSession> Session<T> {
 
         let buttons = mask >> 3;
         #[cfg(windows)]
-        let skip_native_click = crate::get_local_option("screen-wall-mouse-mode") == "3"
-            && (event_type == MOUSE_TYPE_DOWN || event_type == MOUSE_TYPE_UP)
-            && (buttons == MOUSE_BUTTON_LEFT || buttons == MOUSE_BUTTON_RIGHT);
+        let skip_native_mouse = crate::server::yolo_cursor::skip_native_mouse_for_single_yolo(
+            screen_wall_mouse_mode(),
+            screen_wall_popup_mouse(),
+            event_type,
+            buttons,
+        );
         #[cfg(not(windows))]
-        let skip_native_click = false;
-        if !skip_native_click {
+        let skip_native_mouse = false;
+        if !skip_native_mouse {
             send_mouse(mask, x, y, alt, ctrl, shift, command, self);
         }
         #[cfg(windows)]

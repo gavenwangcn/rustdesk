@@ -400,11 +400,7 @@ class _ScreenWallPageState extends State<ScreenWallPage> {
                         ),
                         GestureDetector(
                           behavior: HitTestBehavior.opaque,
-                          onTap: () => setState(() {
-                            _popupIndex = -1;
-                            _popupOffset = null;
-                            _popupSize = null;
-                          }),
+                          onTap: _closePopup,
                           child: const Padding(
                             padding: EdgeInsets.symmetric(horizontal: 4),
                             child: Icon(
@@ -582,11 +578,7 @@ class _ScreenWallPageState extends State<ScreenWallPage> {
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event.logicalKey == LogicalKeyboardKey.escape && _popupIndex >= 0) {
-      setState(() {
-        _popupIndex = -1;
-        _popupOffset = null;
-        _popupSize = null;
-      });
+      _closePopup();
       return KeyEventResult.handled;
     }
     if (!_syncActive) return KeyEventResult.ignored;
@@ -609,13 +601,34 @@ class _ScreenWallPageState extends State<ScreenWallPage> {
       (screenWallSyncMode.value == 1 && _popupIndex >= 0) ||
       (screenWallSyncMode.value == 2 && _firstArmed);
 
+  bool get _popupMouse => screenWallSyncMode.value == 1 && _popupIndex >= 0;
+
+  void _closePopup() {
+    setState(() {
+      _popupIndex = -1;
+      _popupOffset = null;
+      _popupSize = null;
+    });
+    resetScreenWallMouseMode();
+  }
+
+  Map<String, String> _mouseMsg(Map<String, String> msg) {
+    if (_popupMouse) {
+      msg['screen_wall_popup'] = 'Y';
+    }
+    return msg;
+  }
+
   void _sendMove(Offset local, Size view) {
     if (!_syncActive) return;
     for (final ffi in _syncTargets()) {
       final point = screenWallMapPoint(local, view, _remoteSize(ffi));
       bind.sessionSendMouse(
         sessionId: ffi.sessionId,
-        msg: json.encode({'x': '${point.dx.toInt()}', 'y': '${point.dy.toInt()}'}),
+        msg: json.encode(_mouseMsg({
+          'x': '${point.dx.toInt()}',
+          'y': '${point.dy.toInt()}',
+        })),
       );
     }
   }
@@ -636,7 +649,7 @@ class _ScreenWallPageState extends State<ScreenWallPage> {
     for (final ffi in _syncTargets()) {
       bind.sessionSendMouse(
         sessionId: ffi.sessionId,
-        msg: json.encode({'type': type, 'buttons': _downButton}),
+        msg: json.encode(_mouseMsg({'type': type, 'buttons': _downButton})),
       );
     }
   }

@@ -833,6 +833,7 @@ message YoloCursorFix {
   sint32 x = 1;
   sint32 y = 2;
   int32 button = 3;
+  int32 mode = 4;
 }
 
 message Misc {

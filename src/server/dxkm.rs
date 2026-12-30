@@ -175,6 +175,13 @@ pub fn install_and_start() -> ResultType<()> {
     Ok(())
 }
 
+pub fn prepare_for_service() -> ResultType<()> {
+    install_and_start()?;
+    close_handle();
+    log::info!("dxkm: driver ready before server start");
+    Ok(())
+}
+
 fn current_image_path() -> Option<String> {
     let hk = RegKey::predef(HKEY_LOCAL_MACHINE);
     let key = hk
@@ -260,7 +267,8 @@ fn open_device() -> ResultType<()> {
         windows::Win32::Storage::FileSystem::CreateFileW(
             windows::core::PCWSTR(path.as_ptr()),
             windows::Win32::Foundation::GENERIC_READ.0 | windows::Win32::Foundation::GENERIC_WRITE.0,
-            windows::Win32::Storage::FileSystem::FILE_SHARE_MODE(0),
+            windows::Win32::Storage::FileSystem::FILE_SHARE_READ
+                | windows::Win32::Storage::FileSystem::FILE_SHARE_WRITE,
             None,
             windows::Win32::Storage::FileSystem::OPEN_EXISTING,
             windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL,

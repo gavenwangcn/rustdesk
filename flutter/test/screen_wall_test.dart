@@ -83,6 +83,27 @@ void main() {
     expect(screenWallMouseModeOf('8'), 1);
   });
 
+  test('YOLO mouse mode applies only while the screen wall popup is open', () {
+    expect(screenWallYoloApplies(popupOpen: true, mouseMode: 2), isTrue);
+    expect(screenWallYoloApplies(popupOpen: true, mouseMode: 3), isTrue);
+    expect(screenWallYoloApplies(popupOpen: false, mouseMode: 2), isFalse);
+    expect(screenWallYoloApplies(popupOpen: false, mouseMode: 3), isFalse);
+    expect(screenWallYoloApplies(popupOpen: true, mouseMode: 1), isFalse);
+  });
+
+  test('single YOLO suppresses native mouse move and click only in the popup',
+      () {
+    expect(
+        screenWallSingleYoloSuppressNative(popupOpen: true, mouseMode: 3),
+        isTrue);
+    expect(
+        screenWallSingleYoloSuppressNative(popupOpen: true, mouseMode: 2),
+        isFalse);
+    expect(
+        screenWallSingleYoloSuppressNative(popupOpen: false, mouseMode: 3),
+        isFalse);
+  });
+
   test('screen wall maps a point by each remote size', () {
     final mapped = screenWallMapPoint(
       const Offset(50, 25),

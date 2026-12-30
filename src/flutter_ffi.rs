@@ -2090,7 +2090,17 @@ pub fn session_send_mouse(session_id: SessionID, msg: String) {
             } << 3;
         }
         if let Some(session) = sessions::get_session_by_session_id(&session_id) {
+            #[cfg(windows)]
+            {
+                let wall_popup = matches!(
+                    m.get("screen_wall_popup").map(|v| v.as_str()),
+                    Some("Y") | Some("1")
+                );
+                crate::ui_session_interface::set_screen_wall_popup_mouse(wall_popup);
+            }
             session.send_mouse(mask, x, y, alt, ctrl, shift, command);
+            #[cfg(windows)]
+            crate::ui_session_interface::set_screen_wall_popup_mouse(false);
         }
     }
 }
@@ -2804,6 +2814,10 @@ pub fn main_get_common(key: String) -> String {
         return ui_interface::is_permanent_password_set().to_string();
     } else if key == "local-permanent-password-set" {
         return ui_interface::is_local_permanent_password_set().to_string();
+    } else if key == "yolo-cursor-move-test-log" {
+        return crate::server::yolo_cursor::move_test_log();
+    } else if key == "yolo-cursor-move-test-busy" {
+        return crate::server::yolo_cursor::move_test_busy().to_string();
     } else {
         if key.starts_with("download-data-") {
             let id = key.replace("download-data-", "");
@@ -2872,6 +2886,10 @@ fn verified_update_artifact_for_release_page_url(
 }
 
 pub fn main_set_common(_key: String, _value: String) {
+    if _key == "yolo-cursor-move-test" {
+        crate::server::yolo_cursor::start_move_test();
+        return;
+    }
     #[cfg(target_os = "windows")]
     if _key == "install-printer" && crate::platform::is_win_10_or_greater() {
         std::thread::spawn(move || {

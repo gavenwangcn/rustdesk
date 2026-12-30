@@ -45,6 +45,7 @@ void setScreenWallSyncMode(int mode) {
   final next = mode == 2 ? 2 : 1;
   bind.mainSetLocalOption(key: kScreenWallSyncOptionKey, value: '$next');
   screenWallSyncMode.value = next;
+  if (next != 1) resetScreenWallMouseMode();
 }
 
 var _screenWallMouseLoaded = false;
@@ -60,6 +61,19 @@ void setScreenWallMouseMode(int mode) {
   final next = screenWallMouseModeOf('$mode');
   bind.mainSetLocalOption(key: kScreenWallMouseOptionKey, value: '$next');
   screenWallMouseMode.value = next;
+}
+
+void resetScreenWallMouseMode() {
+  setScreenWallMouseMode(1);
+}
+
+bool screenWallYoloApplies({required bool popupOpen, required int mouseMode}) {
+  return popupOpen && (mouseMode == 2 || mouseMode == 3);
+}
+
+bool screenWallSingleYoloSuppressNative(
+    {required bool popupOpen, required int mouseMode}) {
+  return popupOpen && mouseMode == 3;
 }
 
 Offset screenWallClampPopup(Offset pos, Size page, Size popup) {

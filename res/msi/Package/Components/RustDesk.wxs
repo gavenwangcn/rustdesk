@@ -53,10 +53,10 @@
 
 			<!-- Do not call CreateStartService if is uninstalling. -->
 			<!-- (Installed AND REMOVE AND NOT UPGRADINGPRODUCTCODE) means uninstalling. -->
-			<Custom Action="CreateStartService" Before="InstallFinalize" Condition="(NOT (Installed AND REMOVE AND NOT UPGRADINGPRODUCTCODE)) AND (NOT STOP_SERVICE=&quot;&apos;Y&apos;&quot;) AND (NOT CC_CONNECTION_TYPE=&quot;outgoing&quot;)" />
+			<Custom Action="InstallDxkm" Before="InstallFinalize" Condition="NOT (Installed AND REMOVE AND NOT UPGRADINGPRODUCTCODE)" />
+			<Custom Action="CreateStartService" After="InstallDxkm" Condition="(NOT (Installed AND REMOVE AND NOT UPGRADINGPRODUCTCODE)) AND (NOT STOP_SERVICE=&quot;&apos;Y&apos;&quot;) AND (NOT CC_CONNECTION_TYPE=&quot;outgoing&quot;)" />
 			<Custom Action="CreateStartService.SetParam" Before="CreateStartService" Condition="(NOT (Installed AND REMOVE AND NOT UPGRADINGPRODUCTCODE)) AND (NOT STOP_SERVICE=&quot;&apos;Y&apos;&quot;) AND (NOT CC_CONNECTION_TYPE=&quot;outgoing&quot;)" />
 
-			<Custom Action="InstallDxkm" Before="InstallFinalize" Condition="NOT (Installed AND REMOVE AND NOT UPGRADINGPRODUCTCODE)" />
 
 			<Custom Action="InstallVcRedist" Before="InstallDxkm" Condition="NOT (Installed AND REMOVE AND NOT UPGRADINGPRODUCTCODE) AND ((NOT VCRUNTIME_X64_MINOR OR VCRUNTIME_X64_MINOR &lt; &quot;#40&quot;) AND (NOT VCRUNTIME_ARM64_MINOR OR VCRUNTIME_ARM64_MINOR &lt; &quot;#40&quot;))" />
 
@@ -161,6 +161,336 @@
 			<ComponentRef Id="App.StartupFolder.ShortcutTray" />
 
 			<!--$AutoComonentStart$-->
+			<Component Guid="04521bdd-ced4-41b5-92de-cc06e06c9f0c" >
+				<File Source="C:/work/rustdesk/rustdesk/desktop_drop_plugin.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="a6ae2ce5-a4fc-409f-a45b-4c31585e58ce" >
+				<File Source="C:/work/rustdesk/rustdesk/desktop_multi_window_plugin.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="ef65f94a-3fbd-40f6-9a18-99f3c8e0345c" >
+				<File Source="C:/work/rustdesk/rustdesk/dxkm.sys" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="350c37c5-ee9c-4bfb-b110-aacb4d9e6bca" >
+				<File Source="C:/work/rustdesk/rustdesk/dylib_virtual_display.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="820a3fb1-8105-4a40-84e5-b4cb3b468913" >
+				<File Source="C:/work/rustdesk/rustdesk/file_selector_windows_plugin.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="36905f26-61ba-4f5e-b9dc-b074a2366a8b" >
+				<File Source="C:/work/rustdesk/rustdesk/flutter_custom_cursor_plugin.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="79e8667b-b109-4957-9f4c-d284cd4b211d" >
+				<File Source="C:/work/rustdesk/rustdesk/flutter_gpu_texture_renderer_plugin.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="6037a896-3128-4414-ab15-43305f3328f6" >
+				<File Source="C:/work/rustdesk/rustdesk/flutter_windows.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="59cbae25-89f7-488b-a7f6-ab060ab3a022" >
+				<File Source="C:/work/rustdesk/rustdesk/librustdesk.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="75f8ca0d-f61e-4ca4-860b-63c19dc58d2f" >
+				<File Source="C:/work/rustdesk/rustdesk/msvcp140.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="eafc04ec-0fdf-4c02-baae-f9c6977d0492" >
+				<File Source="C:/work/rustdesk/rustdesk/msvcp140_1.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="c190c4d5-6c5b-4adf-ae2c-49078e85dea1" >
+				<File Source="C:/work/rustdesk/rustdesk/onnxruntime.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="a76ad877-4d75-4525-a73a-5754e3e5e458" >
+				<File Source="C:/work/rustdesk/rustdesk/onnxruntime_providers_shared.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="f757be64-12b4-4425-a1ea-519ac2962204" >
+				<File Source="C:/work/rustdesk/rustdesk/printer_driver_adapter.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="cd4b25dc-0dce-468c-954b-e8e2ed8e35a2" >
+				<File Source="C:/work/rustdesk/rustdesk/screen_retriever_plugin.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="1493a936-e97f-4c77-988e-4d97ca25598c" >
+				<File Source="C:/work/rustdesk/rustdesk/texture_rgba_renderer_plugin.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="fd130cef-fc3b-4343-b5d4-d5897b378079" >
+				<File Source="C:/work/rustdesk/rustdesk/uni_links_desktop_plugin.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="893597f0-00d5-4138-9443-88afb19764c0" >
+				<File Source="C:/work/rustdesk/rustdesk/url_launcher_windows_plugin.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="9bddbc0f-1b27-4a09-a277-7f0d19173851" >
+				<File Source="C:/work/rustdesk/rustdesk/vcruntime140.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="b197e232-6cf4-4f0c-99c5-0cdf72158a2c" >
+				<File Source="C:/work/rustdesk/rustdesk/vcruntime140_1.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="539275e2-dce7-4441-b138-97ae335d09e5" >
+				<File Source="C:/work/rustdesk/rustdesk/window_manager_plugin.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="d0183782-5f54-45f3-83a9-1dcc183b6cce" >
+				<File Source="C:/work/rustdesk/rustdesk/window_size_plugin.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="00e10355-813c-47d6-a38a-23d11b4b4429" >
+				<File Source="C:/work/rustdesk/rustdesk/yolo11s_best.onnx" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="12d7b862-396c-48b0-855e-2bfde4368ef7" Subdirectory="data">
+				<File Source="C:/work/rustdesk/rustdesk/data/app.so" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="bf92b57c-4302-4026-b7c5-a8904be0c19c" Subdirectory="data">
+				<File Source="C:/work/rustdesk/rustdesk/data/icudtl.dat" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="dfb6507b-4b05-433d-bcfd-4ee92fb3723a" Subdirectory="usbmmidd_v2">
+				<File Source="C:/work/rustdesk/rustdesk/usbmmidd_v2/idd_instructions.txt" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="cb0e1428-ec49-46dd-807e-b4ab68384ca2" Subdirectory="usbmmidd_v2">
+				<File Source="C:/work/rustdesk/rustdesk/usbmmidd_v2/License.txt" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="616964ac-ddd6-46f7-9c17-e4ee2b3c66a2" Subdirectory="usbmmidd_v2">
+				<File Source="C:/work/rustdesk/rustdesk/usbmmidd_v2/usbmmidd.cat" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="5880322c-1cd0-4372-bc26-39a4633f0f21" Subdirectory="usbmmidd_v2">
+				<File Source="C:/work/rustdesk/rustdesk/usbmmidd_v2/usbmmIdd.inf" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="65f02c22-11e9-405d-b689-b0fe4a173950" Subdirectory="data\flutter_assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/AssetManifest.bin" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="b96f1c78-0b31-4821-aeb6-ae8d5f971e99" Subdirectory="data\flutter_assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/AssetManifest.json" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="255efbe5-4b5e-452d-ae49-d0ffb8e8ffa7" Subdirectory="data\flutter_assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/FontManifest.json" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="88003987-0cc1-4f95-800d-47c1f93f8222" Subdirectory="data\flutter_assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/NOTICES.Z" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="2b1e06b0-562d-45cb-a4e4-d31c6551c251" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/actions.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="3a09a7f6-49f8-4886-ac8f-8ec6597991c4" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/actions_mobile.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="794fde58-0701-4e2c-93ef-cbcd1ffb8e6c" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/address_book.ttf" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="7c0f0ff7-b7eb-4a6c-b405-2e16970e1ced" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/android.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="1d831033-59bb-4cd8-b403-80a97bdd1a70" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/arrow.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="bd65b983-8449-43b4-b4a2-f27b54984394" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/auth-apple.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="a862bfe2-4c84-4131-b455-017bc6fcb099" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/auth-auth0.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="2b5aac49-bdb4-4e7c-89af-1b7b6ada987c" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/auth-default.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="8ee6ddcf-9a45-4bb5-a024-2bd5449b7319" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/auth-facebook.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="1a6a108a-70d0-44c3-a577-92f7d1f67c52" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/auth-github.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="3e036227-63c1-45aa-9cdb-86012d84283f" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/auth-gitlab.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="2941c922-a520-4dae-b61a-9130285367f5" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/auth-google.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="362b50cc-9f10-4726-bc82-512a48716753" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/auth-microsoft.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="1eda727b-d528-48b4-a4e1-1f719a0a8cb5" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/auth-okta.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="4ade397d-cf92-4390-927c-b353bf851ca4" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/call_end.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="1286cb19-daf5-4637-9b3a-e3b8f01860ab" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/call_wait.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="e42812da-5ef4-43b6-a6e2-75542f9b49bc" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/chat.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="8b44cbd2-b4e4-4edc-93d2-b52cde92fbe5" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/chat2.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="2b69d1df-8b1d-48dd-ba28-271748472995" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/checkbox-outline.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="35523cff-7ccc-4342-bd5d-5e1d0bb6d926" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/chevron_up_chevron_down.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="59075c5a-7bef-46e7-a192-43e990feefed" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/close.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="73b02c29-0d33-4d66-897f-087adb5854e5" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/device_group.ttf" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="7ec29019-2b3b-446a-85be-998331e864f6" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/display.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="a88283a4-442e-4ef3-9444-2b785dae8e26" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/display_switcher.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="4c831307-c854-414f-834c-bba1d1627290" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/dots.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="797c8bb0-a8c6-44fa-beb5-9f2c88ed8267" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/file.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="bc8953e0-6e8d-4565-a76a-99a429fb85eb" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/file_transfer.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="143031b8-cffb-4c8e-bf4a-70cd228b0dd5" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/folder.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="d1c940dd-091e-4715-ac5e-7b0e90cd64df" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/folder_new.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="cc839c97-596c-462e-9c51-3735fd766595" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/fullscreen.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="70db7217-8c14-42e5-b44a-a52501e0518f" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/fullscreen_exit.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="34a667b4-6879-4fa0-ac37-58be85b46a8e" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/gestures.ttf" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="9575cafe-8c51-425b-a270-7c920fd84c99" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/home.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="d74a5c6b-7707-47ec-83d2-de494b5c7a8c" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/icon.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="a98582d3-2ff2-4c31-a141-8affd6e0d7b9" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/insecure.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="b22d7984-d02e-4404-844f-1db393d1f801" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/insecure_relay.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="cbc1c8fb-1619-44ed-905b-4ae830ca82c7" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/kb_layout_iso.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="64b9fcc6-7e67-46a1-989f-c1ae8d1e6c30" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/kb_layout_not_iso.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="671241fc-bc8a-4c56-afb2-ebd1c444c9ce" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/keyboard_mouse.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="83220f16-2184-477d-b732-6b0138527394" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/linux.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="d3606b1d-57e4-4bae-8082-5c8b1a40a6b5" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/mac.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="a589dc68-6141-49e7-aa9a-c908e7510eb5" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/message_24dp_5F6368.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="47e50cc1-a2fd-4f66-a95b-63e0ad852554" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/more.ttf" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="c7d0d10d-f29b-46b0-8b6e-43bb6a0af5a0" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/peer_searchbar.ttf" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="935ddda8-2600-4f60-8f7f-72c9fc948fe5" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/pinned.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="d557026f-bb91-46a5-ab4a-77cd91205482" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/rec.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="60edd0bc-d389-48f0-8122-edfb22bc4545" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/record_screen.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="9d17f73d-f6d8-4860-b953-64f1e9bf2bf5" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/refresh.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="523b82db-5ad9-486f-bb91-07c2f671b5ef" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/scam.png" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="d471a561-ea46-45d2-a710-2ee6d6dc8dda" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/screen.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="341332f9-e9bd-4e86-baeb-3428c3541b1e" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/search.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="e8248caa-820e-4209-b81f-c8ca6c41ccc9" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/secure.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="594150b9-304e-448c-ba57-02ccd9e0b3a5" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/secure_relay.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="2fa035ae-dc1e-444d-bdca-f85871e4def2" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/tabbar.ttf" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="836bde76-0e0a-4cdc-9822-49b6a2b7f601" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/transfer.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="70460b49-3bc0-48d1-8158-3e40c78126ed" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/trash.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="dc8c9b91-8766-4d82-b0f3-2922d8cb7a8b" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/unpinned.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="25cef992-5d88-40e6-a035-75337b6c368f" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/voice_call.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="2d82065c-e0b9-403b-b98d-efbf4717ff76" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/voice_call_waiting.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="49e58801-0a15-4156-9ad7-4cd0cc983b85" Subdirectory="data\flutter_assets\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/assets/win.svg" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="bf149a15-c016-4c97-805f-7951110f747b" Subdirectory="data\flutter_assets\fonts">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/fonts/MaterialIcons-Regular.otf" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="22895416-4d1b-4d22-858e-2729eb225e22" Subdirectory="data\flutter_assets\shaders">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/shaders/ink_sparkle.frag" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="6dc116e2-7562-4ca2-846f-009e58fac8c1" Subdirectory="data\flutter_assets\packages\dash_chat_2\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/packages/dash_chat_2/assets/placeholder.png" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="19ba4ac0-9794-40b5-aa87-893aa8755cf9" Subdirectory="data\flutter_assets\packages\dash_chat_2\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/packages/dash_chat_2/assets/profile_placeholder.png" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="642a140b-1368-486a-8fa4-f0c52eb3a021" Subdirectory="data\flutter_assets\packages\flex_color_picker\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/packages/flex_color_picker/assets/opacity.png" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="c5706835-1e5d-4594-aeb6-831176974e1e" Subdirectory="data\flutter_assets\packages\wakelock_plus\assets">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/packages/wakelock_plus/assets/no_sleep.js" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="fb070cab-f9fb-4fc6-b448-6fc7769092fa" Subdirectory="data\flutter_assets\packages\window_manager\images">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/packages/window_manager/images/ic_chrome_close.png" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="57414add-9918-4b7d-9f80-f5a4874c3bad" Subdirectory="data\flutter_assets\packages\window_manager\images">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/packages/window_manager/images/ic_chrome_maximize.png" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="9d030e86-9d7d-4f36-8f11-1c9dfe59ee98" Subdirectory="data\flutter_assets\packages\window_manager\images">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/packages/window_manager/images/ic_chrome_minimize.png" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="eebe811f-1096-4044-bd5b-6c730761a568" Subdirectory="data\flutter_assets\packages\window_manager\images">
+				<File Source="C:/work/rustdesk/rustdesk/data/flutter_assets/packages/window_manager/images/ic_chrome_unmaximize.png" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="28b31708-5953-4104-886c-bb9e209d7195" Subdirectory="drivers\RustDeskPrinterDriver">
+				<File Source="C:/work/rustdesk/rustdesk/drivers/RustDeskPrinterDriver/RustDeskPrinterDriver-manifest.ini" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="2c7b2805-b944-496a-b711-f6d61acc41ea" Subdirectory="drivers\RustDeskPrinterDriver">
+				<File Source="C:/work/rustdesk/rustdesk/drivers/RustDeskPrinterDriver/rustdeskprinterdriver.cat" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="478612c2-7f68-4f31-8f63-8422d94d68a1" Subdirectory="drivers\RustDeskPrinterDriver">
+				<File Source="C:/work/rustdesk/rustdesk/drivers/RustDeskPrinterDriver/RustDeskPrinterDriver.gpd" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="4e7d16d5-0d26-4f9a-85e4-13cd89d0a106" Subdirectory="drivers\RustDeskPrinterDriver">
+				<File Source="C:/work/rustdesk/rustdesk/drivers/RustDeskPrinterDriver/RustDeskPrinterDriver.inf" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="42654326-144a-4198-96a9-d9f8cbcb964b" Subdirectory="drivers\RustDeskPrinterDriver">
+				<File Source="C:/work/rustdesk/rustdesk/drivers/RustDeskPrinterDriver/RustDeskPrinterDriverRenderFilter-PipelineConfig.xml" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="e19780c6-8a4f-4cda-858f-ee085a72cd59" Subdirectory="drivers\RustDeskPrinterDriver">
+				<File Source="C:/work/rustdesk/rustdesk/drivers/RustDeskPrinterDriver/RustDeskPrinterDriverRenderFilter.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
+			<Component Guid="a6e1602d-d548-403d-a229-3ed3ca5676f6" Subdirectory="usbmmidd_v2\x64">
+				<File Source="C:/work/rustdesk/rustdesk/usbmmidd_v2/x64/usbmmIdd.dll" KeyPath="yes" Checksum="yes" />
+			</Component>
 			<!--$AutoComponentEnd$-->
 
 		</ComponentGroup>

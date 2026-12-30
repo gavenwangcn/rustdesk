@@ -4241,14 +4241,28 @@ impl Connection<'_> {
                     Some(misc::Union::YoloCursorFix(fix)) => {
                         if self.peer_keyboard_enabled() {
                             log::info!(
-                                "yolo: received cursor fix ({}, {}) button={}",
+                                "yolo: received cursor fix ({}, {}) button={} mode={}",
                                 fix.x,
                                 fix.y,
-                                fix.button
+                                fix.button,
+                                fix.mode
                             );
-                            crate::server::yolo_cursor::request_fix(fix.x, fix.y, fix.button);
+                            crate::server::yolo_cursor::log_fix_event(
+                                fix.mode,
+                                &format!(
+                                    "controller click received ({}, {}) button={} mode={}",
+                                    fix.x, fix.y, fix.button, fix.mode
+                                ),
+                            );
+                            crate::server::yolo_cursor::request_fix(
+                                fix.x, fix.y, fix.button, fix.mode,
+                            );
                         } else {
                             log::warn!("yolo: cursor fix ignored, keyboard is disabled");
+                            crate::server::yolo_cursor::log_fix_event(
+                                fix.mode,
+                                "cursor fix ignored, keyboard is disabled",
+                            );
                         }
                     }
                     _ => {}

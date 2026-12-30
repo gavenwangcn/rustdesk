@@ -144,12 +144,188 @@ pub fn wait_ready(timeout: Duration) {
     let _ = timeout;
 }
 
-pub fn request_fix(x: i32, y: i32, button: i32) {
+pub fn single_yolo_mode(mode: i32) -> bool {
+    mode == 3
+}
+
+pub fn yolo_fix_logging(mode: i32) -> bool {
+    mode == 2 || mode == 3
+}
+
+pub fn yolo_enabled_for_screen_wall_popup(mode: i32, popup: bool) -> bool {
+    popup && yolo_fix_logging(mode)
+}
+
+pub fn single_yolo_for_screen_wall_popup(mode: i32, popup: bool) -> bool {
+    popup && single_yolo_mode(mode)
+}
+
+pub fn skip_native_mouse_for_single_yolo(
+    mode: i32,
+    popup: bool,
+    event_type: i32,
+    buttons: i32,
+) -> bool {
+    if !single_yolo_for_screen_wall_popup(mode, popup) {
+        return false;
+    }
+    if event_type == crate::input::MOUSE_TYPE_MOVE {
+        return true;
+    }
+    (event_type == crate::input::MOUSE_TYPE_DOWN || event_type == crate::input::MOUSE_TYPE_UP)
+        && (buttons == crate::input::MOUSE_BUTTON_LEFT
+            || buttons == crate::input::MOUSE_BUTTON_RIGHT)
+}
+
+pub fn yolo_crop_rect(
+    width: i32,
+    height: i32,
+    focus_x: i32,
+    focus_y: i32,
+    crop: i32,
+) -> (i32, i32, i32, i32) {
+    let crop_w = crop.min(width).max(1);
+    let crop_h = crop.min(height).max(1);
+    let mut x = focus_x - crop_w / 2;
+    let mut y = focus_y - crop_h / 2;
+    if x < 0 {
+        x = 0;
+    }
+    if y < 0 {
+        y = 0;
+    }
+    if x + crop_w > width {
+        x = width - crop_w;
+    }
+    if y + crop_h > height {
+        y = height - crop_h;
+    }
+    (x.max(0), y.max(0), crop_w, crop_h)
+}
+
+pub fn yolo_fix_log_stamp(now: chrono::DateTime<chrono::Local>) -> String {
+    now.format("%Y-%m-%d-%H").to_string()
+}
+
+pub fn yolo_fix_log_filename(stamp: &str) -> String {
+    format!("yolo-{stamp}.log")
+}
+
+pub fn append_yolo_fix_log_to(
+    dir: &std::path::Path,
+    now: chrono::DateTime<chrono::Local>,
+    line: &str,
+) -> std::io::Result<std::path::PathBuf> {
+    use std::io::Write;
+    let path = dir.join(yolo_fix_log_filename(&yolo_fix_log_stamp(now)));
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&path)?;
+    writeln!(
+        file,
+        "{} {}",
+        now.format("%Y-%m-%d %H:%M:%S%.3f"),
+        line
+    )?;
+    file.flush()?;
+    Ok(path)
+}
+
+pub fn yolo_center_test_point(
+    origin_x: i32,
+    origin_y: i32,
+    width: i32,
+    height: i32,
+    rx: f32,
+    ry: f32,
+) -> (i32, i32) {
+    let width = width.max(1);
+    let height = height.max(1);
+    let margin_x = (width / 5).max(80).min((width / 2).saturating_sub(1).max(1));
+    let margin_y = (height / 5).max(80).min((height / 2).saturating_sub(1).max(1));
+    let span_x = (width / 6).max(40).min((width / 2 - margin_x).max(1));
+    let span_y = (height / 6).max(40).min((height / 2 - margin_y).max(1));
+    let cx = origin_x + width / 2;
+    let cy = origin_y + height / 2;
+    let rx = rx.clamp(0.0, 1.0);
+    let ry = ry.clamp(0.0, 1.0);
+    let x = cx + ((rx * 2.0 - 1.0) * span_x as f32).round() as i32;
+    let y = cy + ((ry * 2.0 - 1.0) * span_y as f32).round() as i32;
+    let min_x = origin_x + margin_x;
+    let max_x = origin_x + width - margin_x;
+    let min_y = origin_y + margin_y;
+    let max_y = origin_y + height - margin_y;
+    (x.clamp(min_x, max_x.max(min_x)), y.clamp(min_y, max_y.max(min_y)))
+}
+
+pub fn yolo_test_should_click(button: i32) -> bool {
+    button == 1 || button == 2
+}
+
+pub fn yolo_should_open_dxkm(is_server: bool, installed: bool) -> bool {
+    is_server || !installed
+}
+
+pub fn start_move_test() {
     #[cfg(windows)]
-    windows_impl::request_fix(x, y, button);
+    windows_impl::start_move_test();
+}
+
+pub fn move_test_log() -> String {
+    #[cfg(windows)]
+    {
+        windows_impl::move_test_log()
+    }
     #[cfg(not(windows))]
     {
-        let _ = (x, y, button);
+        "yolo cursor move test is only available on Windows".to_string()
+    }
+}
+
+pub fn move_test_busy() -> bool {
+    #[cfg(windows)]
+    {
+        windows_impl::move_test_busy()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+pub fn yolo_fix_log_desktop_dir(home: &std::path::Path) -> std::path::PathBuf {
+    let desktop = home.join("Desktop");
+    if desktop.is_dir() {
+        return desktop;
+    }
+    let onedrive = home.join("OneDrive").join("Desktop");
+    if onedrive.is_dir() {
+        return onedrive;
+    }
+    let localized = home.join("桌面");
+    if localized.is_dir() {
+        return localized;
+    }
+    desktop
+}
+
+pub fn log_fix_event(mode: i32, line: &str) {
+    if !yolo_fix_logging(mode) {
+        return;
+    }
+    #[cfg(windows)]
+    windows_impl::write_fix_log(line);
+    #[cfg(not(windows))]
+    let _ = line;
+}
+
+pub fn request_fix(x: i32, y: i32, button: i32, mode: i32) {
+    #[cfg(windows)]
+    windows_impl::request_fix(x, y, button, mode);
+    #[cfg(not(windows))]
+    {
+        let _ = (x, y, button, mode);
         hbb_common::log::warn!("yolo cursor fix is only available on Windows");
     }
 }
@@ -170,6 +346,7 @@ mod windows_impl {
         },
         time::{Duration, Instant},
     };
+    use windows::Win32::Storage::FileSystem::VS_FIXEDFILEINFO;
     use winapi::{
         shared::{
             minwindef::{DWORD, HMODULE},
@@ -178,16 +355,17 @@ mod windows_impl {
         um::{
             libloaderapi::{GetModuleFileNameW, GetModuleHandleW, GetProcAddress, LoadLibraryW},
             wingdi::{
-                BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject,
-                GetDIBits, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, CAPTUREBLT,
-                DIB_RGB_COLORS, HGDI_ERROR, RGBQUAD, SRCCOPY,
+                BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateDIBSection, DeleteDC,
+                DeleteObject, GetDIBits, SelectObject, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
+                CAPTUREBLT, DIB_RGB_COLORS, HGDI_ERROR, RGBQUAD, SRCCOPY,
             },
             winuser::{
-                GetDC, GetSystemMetrics, MessageBoxW, ReleaseDC, MB_ICONWARNING, MB_OK,
-                MB_SETFOREGROUND, MB_TOPMOST, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
-                SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+                DrawIconEx, GetCursorInfo, GetCursorPos, GetDC, GetIconInfo, GetSystemMetrics,
+                MessageBoxW, ReleaseDC, CURSORINFO, CURSOR_SHOWING, ICONINFO,
+                MB_ICONWARNING, MB_OK, MB_SETFOREGROUND, MB_TOPMOST, SM_CXVIRTUALSCREEN,
+                SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
             },
-            winver::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW, VS_FIXEDFILEINFO},
+            winver::{GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW},
         },
     };
 
@@ -253,6 +431,54 @@ mod windows_impl {
     static ENGINE: Mutex<Option<Engine>> = Mutex::new(None);
     static BUSY: AtomicBool = AtomicBool::new(false);
     static LOAD_FAILED: AtomicBool = AtomicBool::new(false);
+    static FIX_LOG_LOCK: Mutex<()> = Mutex::new(());
+    static TEST_BUSY: AtomicBool = AtomicBool::new(false);
+    static TEST_CAPTURE: AtomicBool = AtomicBool::new(false);
+    static TEST_LOG: Mutex<String> = Mutex::new(String::new());
+
+    pub fn write_fix_log(line: &str) {
+        let now = chrono::Local::now();
+        if TEST_CAPTURE.load(Ordering::SeqCst) {
+            if let Ok(mut buf) = TEST_LOG.lock() {
+                if !buf.is_empty() {
+                    buf.push('\n');
+                }
+                buf.push_str(&format!("{} {}", now.format("%Y-%m-%d %H:%M:%S%.3f"), line));
+            }
+        }
+        let dir = match desktop_log_dir() {
+            Some(dir) => dir,
+            None => {
+                log::error!("yolo: cannot resolve desktop dir for fix log");
+                return;
+            }
+        };
+        let _guard = FIX_LOG_LOCK.lock();
+        if let Err(err) = append_yolo_fix_log_to(&dir, now, line) {
+            log::error!("yolo: write fix log failed: {}", err);
+        }
+    }
+
+    fn desktop_log_dir() -> Option<PathBuf> {
+        if let Some(home) = crate::platform::get_active_user_home() {
+            let dir = yolo_fix_log_desktop_dir(&home);
+            if dir.is_dir() || std::fs::create_dir_all(&dir).is_ok() {
+                return Some(dir);
+            }
+        }
+        if let Ok(profile) = std::env::var("USERPROFILE") {
+            let dir = yolo_fix_log_desktop_dir(std::path::Path::new(&profile));
+            if dir.is_dir() || std::fs::create_dir_all(&dir).is_ok() {
+                return Some(dir);
+            }
+        }
+        let public = PathBuf::from(r"C:\Users\Public\Desktop");
+        if public.is_dir() {
+            Some(public)
+        } else {
+            None
+        }
+    }
 
     fn exe_dir() -> Option<PathBuf> {
         std::env::current_exe()
@@ -583,8 +809,10 @@ mod windows_impl {
 
     pub fn preload() {
         START.call_once(|| {
-            if let Err(err) = dxkm::ensure_ready() {
-                log::warn!("yolo: dxkm driver not ready at startup: {}", err);
+            if yolo_should_open_dxkm(crate::is_server(), crate::platform::is_installed()) {
+                if let Err(err) = dxkm::ensure_ready() {
+                    log::warn!("yolo: dxkm driver not ready at startup: {}", err);
+                }
             }
             log::info!("yolo: start loading model");
             if let Err(err) = std::thread::Builder::new()
@@ -637,12 +865,377 @@ mod windows_impl {
         }
     }
 
+    #[derive(Clone)]
     struct Capture {
         bgra: Vec<u8>,
         width: i32,
         height: i32,
         origin_x: i32,
         origin_y: i32,
+    }
+
+    struct LocalCapturer {
+        capturer: Option<scrap::Capturer>,
+        origin_x: i32,
+        origin_y: i32,
+        width: i32,
+        height: i32,
+        last: Option<Capture>,
+        method: &'static str,
+    }
+
+    fn copy_pixel_buffer(buf: &scrap::PixelBuffer) -> Result<(Vec<u8>, i32, i32), String> {
+        use scrap::TraitPixelBuffer;
+        let width = buf.width();
+        let height = buf.height();
+        if width == 0 || height == 0 {
+            return Err("empty dxgi frame".to_string());
+        }
+        let stride = buf.stride().first().copied().unwrap_or(width * 4);
+        let data = buf.data();
+        let row = width * 4;
+        let mut bgra = vec![0u8; row * height];
+        for y in 0..height {
+            let src = y * stride;
+            let dst = y * row;
+            if src + row > data.len() {
+                return Err("dxgi frame stride overflow".to_string());
+            }
+            bgra[dst..dst + row].copy_from_slice(&data[src..src + row]);
+        }
+        Ok((bgra, width as i32, height as i32))
+    }
+
+    fn paint_cursor(cap: &mut Capture) {
+        unsafe {
+            let mut ci: CURSORINFO = std::mem::zeroed();
+            ci.cbSize = std::mem::size_of::<CURSORINFO>() as _;
+            if GetCursorInfo(&mut ci) == 0 || (ci.flags & CURSOR_SHOWING) == 0 {
+                return;
+            }
+            let mut ii: ICONINFO = std::mem::zeroed();
+            if GetIconInfo(ci.hCursor, &mut ii) == 0 {
+                return;
+            }
+            let x = ci.ptScreenPos.x - ii.xHotspot as i32 - cap.origin_x;
+            let y = ci.ptScreenPos.y - ii.yHotspot as i32 - cap.origin_y;
+            let screen = GetDC(ptr::null_mut());
+            if screen.is_null() {
+                if !ii.hbmMask.is_null() {
+                    DeleteObject(ii.hbmMask as _);
+                }
+                if !ii.hbmColor.is_null() {
+                    DeleteObject(ii.hbmColor as _);
+                }
+                return;
+            }
+            let dc = CreateCompatibleDC(screen);
+            let mut bits: *mut winapi::ctypes::c_void = ptr::null_mut();
+            let bmi = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: std::mem::size_of::<BITMAPINFOHEADER>() as _,
+                    biWidth: cap.width,
+                    biHeight: -cap.height,
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    biCompression: BI_RGB,
+                    biSizeImage: 0,
+                    biXPelsPerMeter: 0,
+                    biYPelsPerMeter: 0,
+                    biClrUsed: 0,
+                    biClrImportant: 0,
+                },
+                bmiColors: [RGBQUAD {
+                    rgbBlue: 0,
+                    rgbGreen: 0,
+                    rgbRed: 0,
+                    rgbReserved: 0,
+                }],
+            };
+            let dib = if dc.is_null() {
+                ptr::null_mut()
+            } else {
+                CreateDIBSection(
+                    dc,
+                    &bmi,
+                    DIB_RGB_COLORS,
+                    &mut bits,
+                    ptr::null_mut(),
+                    0,
+                )
+            };
+            if !dib.is_null() && !bits.is_null() {
+                ptr::copy_nonoverlapping(cap.bgra.as_ptr(), bits as *mut u8, cap.bgra.len());
+                let old = SelectObject(dc, dib as _);
+                DrawIconEx(
+                    dc,
+                    x,
+                    y,
+                    ci.hCursor,
+                    0,
+                    0,
+                    0,
+                    ptr::null_mut(),
+                    0x0003,
+                );
+                ptr::copy_nonoverlapping(bits as *const u8, cap.bgra.as_mut_ptr(), cap.bgra.len());
+                if !old.is_null() && old != HGDI_ERROR {
+                    SelectObject(dc, old);
+                }
+            }
+            if !dib.is_null() {
+                DeleteObject(dib as _);
+            }
+            if !dc.is_null() {
+                DeleteDC(dc);
+            }
+            ReleaseDC(ptr::null_mut(), screen);
+            if !ii.hbmMask.is_null() {
+                DeleteObject(ii.hbmMask as _);
+            }
+            if !ii.hbmColor.is_null() {
+                DeleteObject(ii.hbmColor as _);
+            }
+        }
+    }
+
+    fn cursor_pos() -> Option<(i32, i32)> {
+        unsafe {
+            let mut pt = winapi::shared::windef::POINT { x: 0, y: 0 };
+            if GetCursorPos(&mut pt) == 0 {
+                None
+            } else {
+                Some((pt.x, pt.y))
+            }
+        }
+    }
+
+    impl LocalCapturer {
+        fn open(focus_x: i32, focus_y: i32) -> Self {
+            if let Ok(displays) = scrap::Display::all() {
+                let idx = displays
+                    .iter()
+                    .position(|d| {
+                        let (ox, oy) = d.origin();
+                        focus_x >= ox
+                            && focus_y >= oy
+                            && focus_x < ox + d.width() as i32
+                            && focus_y < oy + d.height() as i32
+                    })
+                    .unwrap_or(0);
+                if let Some(display) = displays.into_iter().nth(idx) {
+                    let origin = display.origin();
+                    let width = display.width() as i32;
+                    let height = display.height() as i32;
+                    match scrap::Capturer::new(display) {
+                        Ok(capturer) => {
+                            use scrap::TraitCapturer;
+                            if capturer.is_gdi() {
+                                log::warn!("yolo: dxgi unavailable, use gdi full-screen capture");
+                                return Self {
+                                    capturer: None,
+                                    origin_x: origin.0,
+                                    origin_y: origin.1,
+                                    width,
+                                    height,
+                                    last: None,
+                                    method: "gdi-full",
+                                };
+                            }
+                            return Self {
+                                capturer: Some(capturer),
+                                origin_x: origin.0,
+                                origin_y: origin.1,
+                                width,
+                                height,
+                                last: None,
+                                method: "dxgi",
+                            };
+                        }
+                        Err(err) => {
+                            log::warn!("yolo: local capturer open failed: {}", err);
+                        }
+                    }
+                }
+            }
+            let origin_x = unsafe { GetSystemMetrics(SM_XVIRTUALSCREEN) };
+            let origin_y = unsafe { GetSystemMetrics(SM_YVIRTUALSCREEN) };
+            let width = unsafe { GetSystemMetrics(SM_CXVIRTUALSCREEN) };
+            let height = unsafe { GetSystemMetrics(SM_CYVIRTUALSCREEN) };
+            Self {
+                capturer: None,
+                origin_x,
+                origin_y,
+                width,
+                height,
+                last: None,
+                method: "gdi-full",
+            }
+        }
+
+        fn grab_yolo(&mut self, _focus_x: i32, _focus_y: i32) -> Result<Capture, String> {
+            if self.capturer.is_some() {
+                match self.grab() {
+                    Ok(mut full) => {
+                        if self.method == "dxgi" {
+                            paint_cursor(&mut full);
+                        }
+                        return Ok(full);
+                    }
+                    Err(err) => {
+                        log::warn!("yolo: dxgi grab failed, fallback to gdi full screen: {}", err);
+                        self.capturer = None;
+                        self.method = "gdi-full";
+                    }
+                }
+            }
+            self.method = "gdi-full";
+            match capture_gdi_rect(self.origin_x, self.origin_y, self.width, self.height) {
+                Ok(full) => Ok(full),
+                Err(err) => {
+                    log::warn!("yolo: gdi full screen failed, fallback to virtual screen: {}", err);
+                    self.method = "gdi-virtual";
+                    capture_virtual_screen()
+                }
+            }
+        }
+
+        fn grab(&mut self) -> Result<Capture, String> {
+            use scrap::{Frame, TraitCapturer};
+            if let Some(capturer) = self.capturer.as_mut() {
+                for _ in 0..8 {
+                    match capturer.frame(Duration::from_millis(30)) {
+                        Ok(Frame::PixelBuffer(buf)) => {
+                            let (bgra, width, height) = copy_pixel_buffer(&buf)?;
+                            let cap = Capture {
+                                bgra,
+                                width,
+                                height,
+                                origin_x: self.origin_x,
+                                origin_y: self.origin_y,
+                            };
+                            self.method = if capturer.is_gdi() { "gdi" } else { "dxgi" };
+                            self.width = width;
+                            self.height = height;
+                            self.last = Some(cap.clone());
+                            return Ok(cap);
+                        }
+                        Ok(_) => {}
+                        Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
+                            if let Some(last) = self.last.clone() {
+                                self.method = if capturer.is_gdi() { "gdi" } else { "dxgi" };
+                                return Ok(last);
+                            }
+                        }
+                        Err(err) => {
+                            log::warn!("yolo: local capture frame failed: {}", err);
+                            return Err(err.to_string());
+                        }
+                    }
+                }
+            }
+            Err("dxgi frame unavailable".to_string())
+        }
+    }
+
+    fn capture_gdi_rect(
+        origin_x: i32,
+        origin_y: i32,
+        width: i32,
+        height: i32,
+    ) -> Result<Capture, String> {
+        unsafe {
+            if width <= 0 || height <= 0 {
+                return Err("gdi crop size is empty".to_string());
+            }
+            let screen: HDC = GetDC(ptr::null_mut());
+            if screen.is_null() {
+                return Err("GetDC failed".to_string());
+            }
+            let dc = CreateCompatibleDC(screen);
+            if dc.is_null() {
+                ReleaseDC(ptr::null_mut(), screen);
+                return Err("CreateCompatibleDC failed".to_string());
+            }
+            let bmp = CreateCompatibleBitmap(screen, width, height);
+            if bmp.is_null() {
+                DeleteDC(dc);
+                ReleaseDC(ptr::null_mut(), screen);
+                return Err("CreateCompatibleBitmap failed".to_string());
+            }
+            let old = SelectObject(dc, bmp as _);
+            if old.is_null() || old == HGDI_ERROR {
+                DeleteObject(bmp as _);
+                DeleteDC(dc);
+                ReleaseDC(ptr::null_mut(), screen);
+                return Err("SelectObject failed".to_string());
+            }
+            let blit = BitBlt(
+                dc,
+                0,
+                0,
+                width,
+                height,
+                screen,
+                origin_x,
+                origin_y,
+                SRCCOPY | CAPTUREBLT,
+            );
+            if blit == 0 {
+                SelectObject(dc, old);
+                DeleteObject(bmp as _);
+                DeleteDC(dc);
+                ReleaseDC(ptr::null_mut(), screen);
+                return Err("BitBlt failed".to_string());
+            }
+            let stride = width * 4;
+            let size = (stride * height) as usize;
+            let mut bgra = vec![0u8; size];
+            let mut bmi = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: std::mem::size_of::<BITMAPINFOHEADER>() as _,
+                    biWidth: width,
+                    biHeight: -height,
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    biCompression: BI_RGB,
+                    biSizeImage: size as DWORD,
+                    biXPelsPerMeter: 0,
+                    biYPelsPerMeter: 0,
+                    biClrUsed: 0,
+                    biClrImportant: 0,
+                },
+                bmiColors: [RGBQUAD {
+                    rgbBlue: 0,
+                    rgbGreen: 0,
+                    rgbRed: 0,
+                    rgbReserved: 0,
+                }],
+            };
+            let got = GetDIBits(
+                dc,
+                bmp,
+                0,
+                height as _,
+                bgra.as_mut_ptr() as *mut _,
+                &mut bmi,
+                DIB_RGB_COLORS,
+            );
+            SelectObject(dc, old);
+            DeleteObject(bmp as _);
+            DeleteDC(dc);
+            ReleaseDC(ptr::null_mut(), screen);
+            if got == 0 {
+                return Err("GetDIBits failed".to_string());
+            }
+            Ok(Capture {
+                bgra,
+                width,
+                height,
+                origin_x,
+                origin_y,
+            })
+        }
     }
 
     fn capture_virtual_screen() -> Result<Capture, String> {
@@ -941,27 +1534,61 @@ mod windows_impl {
         steps
     }
 
-    fn click_button(button: i32) {
-        if let Err(err) = dxkm::click(button) {
-            log::error!("yolo: dxkm click failed: {}", err);
+    fn click_button(button: i32, mode: i32) -> bool {
+        match dxkm::click(button) {
+            Ok(()) => {
+                log_fix_event(mode, &format!("dxkm click ok button={button}"));
+                true
+            }
+            Err(err) => {
+                log::error!("yolo: dxkm click failed: {}", err);
+                log_fix_event(mode, &format!("dxkm click failed: {err}"));
+                false
+            }
         }
     }
 
-    fn run_fix(x: i32, y: i32, button: i32) {
+    fn run_fix(x: i32, y: i32, button: i32, mode: i32) {
+        log_fix_event(
+            mode,
+            &format!("correction begin target=({x}, {y}) button={button} mode={mode}"),
+        );
+        log_fix_event(mode, "wait model ready");
         wait_ready(Duration::from_secs(60));
+        log_fix_event(mode, "model wait finished");
         if LOAD_FAILED.load(Ordering::SeqCst) {
             log::error!("yolo: skip correction, model is not loaded");
+            log_fix_event(mode, "skip correction, model is not loaded");
             return;
         }
         if let Err(err) = dxkm::ensure_ready() {
             log::error!("yolo: dxkm driver is not ready: {}", err);
+            log_fix_event(mode, &format!("dxkm driver is not ready: {err}"));
             return;
         }
         log::info!("yolo: correction start target=({}, {}) button={}", x, y, button);
+        log_fix_event(
+            mode,
+            &format!("correction start target=({x}, {y}) button={button}"),
+        );
+        let mut capturer = LocalCapturer::open(x, y);
+        log_fix_event(
+            mode,
+            &format!(
+                "local capturer method={} origin=({}, {}) size={}x{}",
+                capturer.method, capturer.origin_x, capturer.origin_y, capturer.width, capturer.height
+            ),
+        );
+        log_fix_event(mode, &format!("dxkm mouse_move_to({x}, {y})"));
         if let Err(err) = dxkm::mouse_move_to(x, y) {
             log::error!("yolo: dxkm move failed: {}", err);
+            log_fix_event(mode, &format!("dxkm move to target failed: {err}"));
             return;
         }
+        if let Some((cx, cy)) = cursor_pos() {
+            log_fix_event(mode, &format!("after mouse_move_to cursor=({cx}, {cy})"));
+        }
+        log_fix_event(mode, &format!("moved to target ({x}, {y}), wait 500ms"));
         std::thread::sleep(Duration::from_millis(500));
         let mut last_x = x;
         let mut last_y = y;
@@ -970,19 +1597,42 @@ mod windows_impl {
         let mut seen = 0;
         let mut rng = Rng::new();
         let limit = 20 + 30 + 8;
-        for _ in 0..limit {
-            let cap = match capture_virtual_screen() {
+        for step in 0..limit {
+            let started = Instant::now();
+            let cap = match capturer.grab_yolo(last_x, last_y) {
                 Ok(c) => c,
                 Err(err) => {
                     log::error!("yolo: capture failed: {}", err);
+                    log_fix_event(mode, &format!("capture failed: {err}"));
                     return;
                 }
             };
+            let cursor = cursor_pos()
+                .map(|(cx, cy)| format!("({cx}, {cy})"))
+                .unwrap_or_else(|| "unknown".to_string());
+            log_fix_event(
+                mode,
+                &format!(
+                    "capture step={} method={} full={}x{} origin=({}, {}) focus=({}, {}) cursor={} cost={}ms",
+                    step,
+                    capturer.method,
+                    cap.width,
+                    cap.height,
+                    cap.origin_x,
+                    cap.origin_y,
+                    last_x,
+                    last_y,
+                    cursor,
+                    started.elapsed().as_millis()
+                ),
+            );
+            let detect_started = Instant::now();
             let detect_hit = {
                 let guard = match ENGINE.lock() {
                     Ok(g) => g,
                     Err(_) => {
                         log::error!("yolo: engine lock poisoned");
+                        log_fix_event(mode, "engine lock poisoned");
                         return;
                     }
                 };
@@ -990,10 +1640,15 @@ mod windows_impl {
                     Some(engine) => detect(engine, &cap),
                     None => {
                         log::error!("yolo: engine missing during correction");
+                        log_fix_event(mode, "engine missing during correction");
                         return;
                     }
                 }
             };
+            log_fix_event(
+                mode,
+                &format!("detect step={step} cost={}ms", detect_started.elapsed().as_millis()),
+            );
             match detect_hit {
                 Ok(Some((px, py, score))) => {
                     lost = 0;
@@ -1012,9 +1667,34 @@ mod windows_impl {
                         err_x,
                         err_y
                     );
+                    log_fix_event(
+                        mode,
+                        &format!(
+                            "detect ({sx}, {sy}) score={score:.3} error=({err_x}, {err_y}) seen={seen}"
+                        ),
+                    );
                     if err_x.abs() <= 5 && err_y.abs() <= 5 {
-                        click_button(button);
-                        log::info!("yolo: correction click done at ({}, {})", sx, sy);
+                        if !yolo_test_should_click(button) {
+                            log::info!("yolo: correction move done at ({}, {})", sx, sy);
+                            log_fix_event(
+                                mode,
+                                &format!("correction move done at ({sx}, {sy})"),
+                            );
+                            return;
+                        }
+                        log_fix_event(
+                            mode,
+                            &format!("dxkm click button={button} at detect=({sx}, {sy})"),
+                        );
+                        if click_button(button, mode) {
+                            log::info!("yolo: correction click done at ({}, {})", sx, sy);
+                            log_fix_event(
+                                mode,
+                                &format!("correction click done at ({sx}, {sy}) button={button}"),
+                            );
+                        } else {
+                            log_fix_event(mode, "correction stopped, dxkm click failed");
+                        }
                         return;
                     }
                     if seen > 20 {
@@ -1023,14 +1703,26 @@ mod windows_impl {
                             err_x,
                             err_y
                         );
+                        log_fix_event(
+                            mode,
+                            &format!("correction gave up, last error=({err_x}, {err_y})"),
+                        );
                         return;
                     }
                     let gain = rng.gain();
                     let step_x = scale_error(err_x, gain);
                     let step_y = scale_error(err_y, gain);
+                    log_fix_event(
+                        mode,
+                        &format!("dxkm mouse_move_relative({step_x}, {step_y}) gain={gain:.2}"),
+                    );
                     if let Err(err) = dxkm::mouse_move_relative(step_x, step_y) {
                         log::error!("yolo: dxkm relative move failed: {}", err);
+                        log_fix_event(mode, &format!("dxkm relative move failed: {err}"));
                         return;
+                    }
+                    if let Some((cx, cy)) = cursor_pos() {
+                        log_fix_event(mode, &format!("after relative move cursor=({cx}, {cy})"));
                     }
                     std::thread::sleep(Duration::from_millis(500));
                 }
@@ -1038,17 +1730,27 @@ mod windows_impl {
                     lost += 1;
                     lost_total += 1;
                     log::warn!("yolo: cursor not found, lost={}", lost);
+                    log_fix_event(
+                        mode,
+                        &format!("cursor not found, lost={lost} lost_total={lost_total}"),
+                    );
                     if lost > 30 {
                         log::error!("yolo: cursor lost too many times");
+                        log_fix_event(mode, "cursor lost too many times");
                         return;
                     }
                     if lost % 5 == 0 {
                         let cx = cap.origin_x + cap.width / 2;
                         let cy = cap.origin_y + cap.height / 2;
                         log::warn!("yolo: move to screen center ({}, {})", cx, cy);
+                        log_fix_event(mode, &format!("dxkm mouse_move_to center ({cx}, {cy})"));
                         if let Err(err) = dxkm::mouse_move_to(cx, cy) {
                             log::error!("yolo: dxkm center move failed: {}", err);
+                            log_fix_event(mode, &format!("dxkm center move failed: {err}"));
                             return;
+                        }
+                        if let Some((px, py)) = cursor_pos() {
+                            log_fix_event(mode, &format!("after center move cursor=({px}, {py})"));
                         }
                         last_x = cx;
                         last_y = cy;
@@ -1067,38 +1769,116 @@ mod windows_impl {
                         step_min,
                         step_max,
                     );
+                    log_fix_event(mode, &format!("nudge steps={steps:?}"));
                     for (dx, dy) in steps {
+                        log_fix_event(mode, &format!("dxkm mouse_move_relative nudge({dx}, {dy})"));
                         if let Err(err) = dxkm::mouse_move_relative(dx, dy) {
                             log::error!("yolo: dxkm nudge failed: {}", err);
+                            log_fix_event(mode, &format!("dxkm nudge failed: {err}"));
                             return;
                         }
+                    }
+                    if let Some((cx, cy)) = cursor_pos() {
+                        log_fix_event(mode, &format!("after nudge cursor=({cx}, {cy})"));
                     }
                     std::thread::sleep(Duration::from_millis(300));
                 }
                 Err(err) => {
                     log::error!("yolo: detect failed: {}", err);
+                    log_fix_event(mode, &format!("detect failed: {err}"));
                     return;
                 }
             }
         }
         log::error!("yolo: correction loop ended without reaching target");
+        log_fix_event(mode, "correction loop ended without reaching target");
     }
 
-    pub fn request_fix(x: i32, y: i32, button: i32) {
+    pub fn request_fix(x: i32, y: i32, button: i32, mode: i32) {
+        log_fix_event(
+            mode,
+            &format!("received cursor fix ({x}, {y}) button={button} mode={mode}"),
+        );
         if BUSY.swap(true, Ordering::SeqCst) {
             log::warn!("yolo: correction already running, drop ({}, {})", x, y);
+            log_fix_event(
+                mode,
+                &format!("correction already running, drop ({x}, {y})"),
+            );
             return;
         }
         if let Err(err) = std::thread::Builder::new()
             .name("yolo-fix".into())
             .spawn(move || {
-                run_fix(x, y, button);
+                run_fix(x, y, button, mode);
                 BUSY.store(false, Ordering::SeqCst);
             })
         {
             BUSY.store(false, Ordering::SeqCst);
             log::error!("yolo: could not spawn correction thread: {}", err);
+            log_fix_event(mode, &format!("could not spawn correction thread: {err}"));
         }
+    }
+
+    pub fn start_move_test() {
+        if TEST_BUSY.swap(true, Ordering::SeqCst) {
+            log_fix_event(3, "move test already running");
+            return;
+        }
+        if let Ok(mut buf) = TEST_LOG.lock() {
+            buf.clear();
+        }
+        TEST_CAPTURE.store(true, Ordering::SeqCst);
+        if let Err(err) = std::thread::Builder::new()
+            .name("yolo-move-test".into())
+            .spawn(|| {
+                run_move_test();
+                TEST_CAPTURE.store(false, Ordering::SeqCst);
+                TEST_BUSY.store(false, Ordering::SeqCst);
+            })
+        {
+            TEST_CAPTURE.store(false, Ordering::SeqCst);
+            TEST_BUSY.store(false, Ordering::SeqCst);
+            log::error!("yolo: could not spawn move test thread: {}", err);
+        }
+    }
+
+    pub fn move_test_log() -> String {
+        TEST_LOG
+            .lock()
+            .map(|buf| buf.clone())
+            .unwrap_or_else(|_| "move test log lock failed".to_string())
+    }
+
+    pub fn move_test_busy() -> bool {
+        TEST_BUSY.load(Ordering::SeqCst)
+    }
+
+    fn run_move_test() {
+        let origin_x = unsafe { GetSystemMetrics(SM_XVIRTUALSCREEN) };
+        let origin_y = unsafe { GetSystemMetrics(SM_YVIRTUALSCREEN) };
+        let width = unsafe { GetSystemMetrics(SM_CXVIRTUALSCREEN) };
+        let height = unsafe { GetSystemMetrics(SM_CYVIRTUALSCREEN) };
+        let seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(1);
+        let rx = ((seed % 1000) as f32) / 999.0;
+        let ry = (((seed / 1000) % 1000) as f32) / 999.0;
+        let (x, y) = yolo_center_test_point(origin_x, origin_y, width, height, rx, ry);
+        log_fix_event(
+            3,
+            &format!(
+                "move test begin screen=({origin_x},{origin_y}) {width}x{height} target=({x},{y})"
+            ),
+        );
+        if BUSY.swap(true, Ordering::SeqCst) {
+            log_fix_event(3, "correction already running, skip move test");
+            return;
+        }
+        run_fix(x, y, 0, 3);
+        BUSY.store(false, Ordering::SeqCst);
+        log_fix_event(3, "move test finished");
     }
 
     impl Drop for Engine {
@@ -1174,5 +1954,114 @@ mod tests {
         assert!(vc_runtime_is_sufficient(14, 40));
         assert!(vc_runtime_is_sufficient(14, 52));
         assert!(vc_runtime_is_sufficient(15, 0));
+    }
+
+    #[test]
+    fn single_yolo_mode_is_only_3() {
+        assert!(single_yolo_mode(3));
+        assert!(!single_yolo_mode(2));
+        assert!(!single_yolo_mode(1));
+        assert!(!single_yolo_mode(0));
+    }
+
+    #[test]
+    fn yolo_fix_logging_covers_correction_modes() {
+        assert!(yolo_fix_logging(2));
+        assert!(yolo_fix_logging(3));
+        assert!(!yolo_fix_logging(1));
+    }
+
+    #[test]
+    fn yolo_mouse_mode_only_applies_to_screen_wall_popup() {
+        assert!(yolo_enabled_for_screen_wall_popup(2, true));
+        assert!(yolo_enabled_for_screen_wall_popup(3, true));
+        assert!(!yolo_enabled_for_screen_wall_popup(2, false));
+        assert!(!yolo_enabled_for_screen_wall_popup(3, false));
+        assert!(!yolo_enabled_for_screen_wall_popup(1, true));
+        assert!(single_yolo_for_screen_wall_popup(3, true));
+        assert!(!single_yolo_for_screen_wall_popup(3, false));
+        assert!(!single_yolo_for_screen_wall_popup(2, true));
+        assert!(skip_native_mouse_for_single_yolo(3, true, 0, 0));
+        assert!(skip_native_mouse_for_single_yolo(3, true, 1, 1));
+        assert!(skip_native_mouse_for_single_yolo(3, true, 2, 2));
+        assert!(!skip_native_mouse_for_single_yolo(3, true, 3, 4));
+        assert!(!skip_native_mouse_for_single_yolo(2, true, 0, 0));
+        assert!(!skip_native_mouse_for_single_yolo(3, false, 0, 0));
+    }
+
+    #[test]
+    fn yolo_center_test_point_stays_near_center_and_off_edges() {
+        let (x, y) = yolo_center_test_point(0, 0, 1280, 960, 0.0, 0.0);
+        assert!(x >= 80 && x <= 1200);
+        assert!(y >= 80 && y <= 880);
+        assert!((x - 640).abs() <= 1280 / 6 + 1);
+        assert!((y - 480).abs() <= 960 / 6 + 1);
+        let (x, y) = yolo_center_test_point(0, 0, 1280, 960, 1.0, 1.0);
+        assert!(x >= 80 && x <= 1200);
+        assert!(y >= 80 && y <= 880);
+        assert!(!yolo_test_should_click(0));
+        assert!(yolo_test_should_click(1));
+        assert!(yolo_should_open_dxkm(true, true));
+        assert!(!yolo_should_open_dxkm(false, true));
+        assert!(yolo_should_open_dxkm(false, false));
+    }
+
+    #[test]
+    fn yolo_crop_keeps_focus_inside_640() {
+        let (x, y, w, h) = yolo_crop_rect(1920, 1080, 100, 80, 640);
+        assert_eq!((w, h), (640, 640));
+        assert_eq!((x, y), (0, 0));
+        let (x, y, w, h) = yolo_crop_rect(1920, 1080, 1800, 1000, 640);
+        assert_eq!((w, h), (640, 640));
+        assert_eq!((x, y), (1280, 440));
+        let (x, y, w, h) = yolo_crop_rect(800, 600, 400, 300, 640);
+        assert_eq!((x, y, w, h), (80, 0, 640, 600));
+    }
+
+    #[test]
+    fn letterbox_covers_1280x960_full_screen() {
+        let lb = letterbox_params(1280, 960);
+        assert!((lb.gain - 0.5).abs() < 0.001);
+        let mapped = map_box_to_image(320.0, 240.0, 20.0, 20.0, lb);
+        assert!(mapped.x1 >= 0.0 && mapped.x2 <= 1280.0);
+        assert!(mapped.y1 >= 0.0 && mapped.y2 <= 960.0);
+    }
+
+    #[test]
+    fn yolo_fix_log_uses_hourly_filename() {
+        assert_eq!(yolo_fix_log_filename("2026-12-30-22"), "yolo-2026-12-30-22.log");
+    }
+
+    #[test]
+    fn yolo_fix_log_prefers_user_desktop() {
+        let home = std::env::temp_dir().join(format!(
+            "yolo-fix-desktop-{}-{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let desktop = home.join("Desktop");
+        std::fs::create_dir_all(&desktop).expect("desktop");
+        assert_eq!(yolo_fix_log_desktop_dir(&home), desktop);
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn yolo_fix_log_appends_into_hourly_file() {
+        let dir = std::env::temp_dir().join(format!(
+            "yolo-fix-log-{}-{}",
+            std::process::id(),
+            chrono::Local::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        let now = chrono::Local::now();
+        let path = append_yolo_fix_log_to(&dir, now, "correction start target=(10, 20) button=1")
+            .expect("write");
+        assert_eq!(
+            path.file_name().and_then(|n| n.to_str()),
+            Some(yolo_fix_log_filename(&yolo_fix_log_stamp(now)).as_str())
+        );
+        let text = std::fs::read_to_string(&path).expect("read");
+        assert!(text.contains("correction start target=(10, 20) button=1"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
