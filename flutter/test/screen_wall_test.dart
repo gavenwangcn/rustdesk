@@ -4,7 +4,8 @@ import 'package:flutter_hbb/desktop/pages/screen_wall.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('screen wall cell count is 16 only when the mode is 16', () {
+  test('screen wall cell count is 6, 12 or 16', () {
+    expect(screenWallCellCount(6), 6);
     expect(screenWallCellCount(12), 12);
     expect(screenWallCellCount(16), 16);
     expect(screenWallCellCount(8), 12);
@@ -12,6 +13,13 @@ void main() {
     expect(screenWallCellCount(1), 12);
     expect(screenWallCellCount(15), 12);
     expect(screenWallCellCount(32), 12);
+    expect(screenWallColumns(6), 3);
+    expect(screenWallColumns(12), 4);
+    expect(screenWallColumns(16), 4);
+    expect(screenWallSlotModeOf('6'), 6);
+    expect(screenWallSlotModeOf('16'), 16);
+    expect(screenWallSlotModeOf('12'), 12);
+    expect(screenWallSlotModeOf('8'), 12);
   });
 
   test('screen wall tiles drop the screen wall tab and keep remote order', () {
@@ -36,6 +44,15 @@ void main() {
 
     expect(tiles.map((tab) => tab.key).toList(),
         [for (var i = 0; i < 12; i++) '$i']);
+  });
+
+  test('6-cell mode keeps the first 6 of 7 remotes', () {
+    final tabs = [for (var i = 0; i < 7; i++) _Tab('$i', true)];
+
+    final tiles = screenWallTiles(tabs, (tab) => tab.remote, 6);
+
+    expect(tiles.map((tab) => tab.key).toList(),
+        [for (var i = 0; i < 6; i++) '$i']);
   });
 
   test('16-cell mode keeps 3 remotes when fewer than 16 are connected', () {

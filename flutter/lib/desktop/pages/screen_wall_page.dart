@@ -3,12 +3,14 @@ import 'dart:convert';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_hbb/common.dart';
 import 'package:flutter_hbb/consts.dart';
 import 'package:flutter_hbb/desktop/pages/remote_page.dart';
 import 'package:flutter_hbb/desktop/pages/screen_wall.dart';
 import 'package:flutter_hbb/desktop/widgets/tabbar_widget.dart';
 import 'package:flutter_hbb/models/model.dart';
 import 'package:flutter_hbb/models/platform_model.dart';
+import 'package:flutter_hbb/models/state_model.dart';
 import 'package:flutter_hbb/utils/image.dart';
 import 'package:get/get.dart';
 
@@ -21,11 +23,11 @@ void ensureScreenWallSlotMode() {
   if (_screenWallSlotLoaded) return;
   _screenWallSlotLoaded = true;
   final stored = bind.mainGetLocalOption(key: _slotOptionKey);
-  screenWallSlotMode.value = stored == '16' ? 16 : 12;
+  screenWallSlotMode.value = screenWallSlotModeOf(stored);
 }
 
 void setScreenWallSlotMode(int mode) {
-  final next = mode == 16 ? 16 : 12;
+  final next = screenWallSlotModeOf('$mode');
   bind.mainSetLocalOption(key: _slotOptionKey, value: '$next');
   screenWallSlotMode.value = next;
 }
@@ -41,14 +43,15 @@ class ScreenWallPage extends StatefulWidget {
 }
 
 class _ScreenWallPageState extends State<ScreenWallPage> {
-  static const _line = 2.0;
-  static const _idLine = 20.0;
+  static const _line = 1.0;
+  static const _idLine = 10.0;
 
   final FocusNode _focusNode = FocusNode(debugLabel: 'screenWallFocus');
   int _popupIndex = -1;
   Offset? _popupOffset;
   Size? _popupSize;
   bool _firstArmed = false;
+  bool _toolbarCollapsed = false;
   String _downButton = 'left';
   List<TabInfo> _tiles = [];
 
@@ -70,7 +73,8 @@ class _ScreenWallPageState extends State<ScreenWallPage> {
     return Obx(() {
       final mode = screenWallSlotMode.value;
       final syncMode = screenWallSyncMode.value;
-      final rows = screenWallCellCount(mode) ~/ 4;
+      final columns = screenWallColumns(mode);
+      final rows = screenWallCellCount(mode) ~/ columns;
       _tiles = screenWallTiles<TabInfo>(
         widget.tabController.state.value.tabs,
         (tab) => tab.page is RemotePage,
@@ -89,9 +93,10 @@ class _ScreenWallPageState extends State<ScreenWallPage> {
         child: LayoutBuilder(builder: (context, constraints) {
           return Stack(
             children: [
-              _grid(_tiles, rows, syncMode),
+              _grid(_tiles, rows, columns, syncMode),
               if (syncMode == 1 && _popupIndex >= 0)
                 _popup(constraints.biggest),
+              _toolbar(),
             ],
           );
         }),
@@ -99,7 +104,89 @@ class _ScreenWallPageState extends State<ScreenWallPage> {
     });
   }
 
-  Widget _grid(List<TabInfo> tiles, int rows, int syncMode) {
+  Widget _toolbar() {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: Material(
+        elevation: 2,
+        color: Theme.of(context).colorScheme.surface,
+        child: _toolbarCollapsed
+            ? IconButton(
+                tooltip: translate('Show Toolbar'),
+                icon: const Icon(Icons.expand_more, size: 20),
+                onPressed: () => setState(() => _toolbarCollapsed = false),
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  PopupMenuButton<String>(
+                    tooltip: translate('Display Settings'),
+                    icon: const Icon(Icons.tv, size: 20),
+                    onSelected: (value) {
+                      if (value == 'sync1') setScreenWallSyncMode(1);
+                      if (value == 'sync2') setScreenWallSyncMode(2);
+                      if (value == 'slot6') setScreenWallSlotMode(6);
+                      if (value == 'slot12') setScreenWallSlotMode(12);
+                      if (value == 'slot16') setScreenWallSlotMode(16);
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        enabled: false,
+                        child: Text(translate(
+                            'Screen wall keyboard and mouse sync')),
+                      ),
+                      CheckedPopupMenuItem(
+                        value: 'sync1',
+                        checked: screenWallSyncMode.value == 1,
+                        child: Text(translate('Mode 1')),
+                      ),
+                      CheckedPopupMenuItem(
+                        value: 'sync2',
+                        checked: screenWallSyncMode.value == 2,
+                        child: Text(translate('Mode 2')),
+                      ),
+                      const PopupMenuDivider(),
+                      CheckedPopupMenuItem(
+                        value: 'slot6',
+                        checked: screenWallSlotMode.value == 6,
+                        child: const Text('6'),
+                      ),
+                      CheckedPopupMenuItem(
+                        value: 'slot12',
+                        checked: screenWallSlotMode.value == 12,
+                        child: const Text('12'),
+                      ),
+                      CheckedPopupMenuItem(
+                        value: 'slot16',
+                        checked: screenWallSlotMode.value == 16,
+                        child: const Text('16'),
+                      ),
+                    ],
+                  ),
+                  Obx(() {
+                    final fullscreen = stateGlobal.fullscreen.isTrue;
+                    return IconButton(
+                      tooltip: translate(
+                          fullscreen ? 'Exit Fullscreen' : 'Fullscreen'),
+                      icon: Icon(
+                        fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
+                        size: 20,
+                      ),
+                      onPressed: () => stateGlobal.setFullscreen(!fullscreen),
+                    );
+                  }),
+                  IconButton(
+                    tooltip: translate('Hide Toolbar'),
+                    icon: const Icon(Icons.expand_less, size: 20),
+                    onPressed: () => setState(() => _toolbarCollapsed = true),
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _grid(List<TabInfo> tiles, int rows, int columns, int syncMode) {
     return ColoredBox(
       color: Colors.white,
       child: Padding(
@@ -113,11 +200,11 @@ class _ScreenWallPageState extends State<ScreenWallPage> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (var c = 0; c < 4; c++)
+                      for (var c = 0; c < columns; c++)
                         Expanded(
                           child: Padding(
                             padding: EdgeInsets.only(left: c == 0 ? 0 : _line),
-                            child: _cell(tiles, r * 4 + c, syncMode),
+                            child: _cell(tiles, r * columns + c, syncMode),
                           ),
                         ),
                     ],
@@ -178,7 +265,7 @@ class _ScreenWallPageState extends State<ScreenWallPage> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     color: Colors.black,
-                    fontSize: 11,
+                    fontSize: 9,
                     height: 1,
                   ),
                 ),
@@ -248,7 +335,7 @@ class _ScreenWallPageState extends State<ScreenWallPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
-                  height: 24,
+                  height: 18,
                   child: ColoredBox(
                     color: const Color(0xFF1E1E1E),
                     child: Row(
@@ -279,7 +366,7 @@ class _ScreenWallPageState extends State<ScreenWallPage> {
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 11,
-                                      height: 1.2,
+                                      height: 1.0,
                                     ),
                                   ),
                                 ),
@@ -295,10 +382,10 @@ class _ScreenWallPageState extends State<ScreenWallPage> {
                             _popupSize = null;
                           }),
                           child: const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 6),
+                            padding: EdgeInsets.symmetric(horizontal: 4),
                             child: Icon(
                               Icons.close,
-                              size: 18,
+                              size: 14,
                               color: Colors.white,
                             ),
                           ),
@@ -317,7 +404,7 @@ class _ScreenWallPageState extends State<ScreenWallPage> {
                 right: 0, top: 8, bottom: 8, width: 8,
                 cursor: SystemMouseCursors.resizeLeftRight, edgeRight: true),
             _resizeHandle(pageSize, pos, popupSize,
-                top: 0, left: 8, right: 8, height: 8,
+                top: 0, left: 8, right: 8, height: 4,
                 cursor: SystemMouseCursors.resizeUpDown, edgeTop: true),
             _resizeHandle(pageSize, pos, popupSize,
                 bottom: 0, left: 8, right: 8, height: 8,

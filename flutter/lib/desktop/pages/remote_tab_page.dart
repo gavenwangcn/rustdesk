@@ -64,7 +64,7 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
     if (!_showScreenWall) return;
     tabController.insertScreenWall(TabInfo(
       key: kScreenWallTabKey,
-      label: 'Screen Wall',
+      label: 'Screen wall',
       selectedIcon: Icons.grid_view,
       unselectedIcon: Icons.grid_view,
       closable: false,
@@ -174,7 +174,14 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
         ),
         selectedBorderColor: MyTheme.accent,
         pageViewBuilder: (pageView) => pageView,
-        labelGetter: DesktopTab.tablabelGetter,
+        labelGetter: (key) {
+          if (key == kScreenWallTabKey ||
+              key == 'Screen wall' ||
+              key == 'Screen Wall') {
+            return RxString(translate('Screen wall'));
+          }
+          return DesktopTab.tablabelGetter(key);
+        },
         tabBuilder: (key, icon, label, themeConf) => Obx(() {
           final connectionType = ConnectionTypeState.find(key);
           if (!connectionType.isValid()) {
@@ -669,7 +676,7 @@ class _ScreenWallSlotMenuState extends State<_ScreenWallSlotMenu> {
       );
     }
 
-    final menu = <MenuEntryBase<String>>[entry(12), entry(16)];
+    final menu = <MenuEntryBase<String>>[entry(6), entry(12), entry(16)];
     return mod_menu.PopupMenu<String>(
       items: menu
           .map((item) => item.build(

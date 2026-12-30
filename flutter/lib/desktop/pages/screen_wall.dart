@@ -8,7 +8,19 @@ const kScreenWallSyncOptionKey = 'screen-wall-input-sync';
 
 final RxInt screenWallSyncMode = 1.obs;
 
-int screenWallCellCount(int mode) => mode == 16 ? 16 : 12;
+int screenWallCellCount(int mode) {
+  if (mode == 16) return 16;
+  if (mode == 6) return 6;
+  return 12;
+}
+
+int screenWallColumns(int mode) => mode == 6 ? 3 : 4;
+
+int screenWallSlotModeOf(String stored) {
+  if (stored == '16') return 16;
+  if (stored == '6') return 6;
+  return 12;
+}
 
 int screenWallSyncModeOf(String stored) => stored == '2' ? 2 : 1;
 

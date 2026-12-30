@@ -837,5 +837,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Screen wall keyboard and mouse sync", ""),
         ("Mode 1", ""),
         ("Mode 2", ""),
+        ("Screen wall", ""),
     ].iter().cloned().collect();
 }
