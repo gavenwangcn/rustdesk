@@ -86,6 +86,11 @@ class _ConnectionTabPageState extends State<ConnectionTabPage> {
     if (peerId != null) {
       ConnectionTypeState.init(peerId!);
       tabController.onSelected = (id) {
+        if (id == kScreenWallTabKey) {
+          WindowController.fromWindowId(params['windowId'])
+              .setTitle('${translate('Screen wall')} - ${getWindowName()}');
+          return;
+        }
         final page = tabController.widget(id);
         if (page is! RemotePage) {
           return;

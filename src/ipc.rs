@@ -432,6 +432,10 @@ pub enum Data {
     CloseVoiceCall(String),
     #[cfg(windows)]
     SyncWinCpuUsage(Option<f64>),
+    #[cfg(windows)]
+    YoloMoveTest,
+    #[cfg(windows)]
+    YoloMoveTestStatus(Option<(bool, String)>),
     FileTransferLog((String, String)),
     #[cfg(windows)]
     ControlledSessionCount(usize),
@@ -1203,6 +1207,21 @@ async fn handle(data: Data, stream: &mut Connection) {
         }
         Data::TestRendezvousServer => {
             crate::test_rendezvous_server();
+        }
+        #[cfg(windows)]
+        Data::YoloMoveTest => {
+            crate::server::yolo_cursor::start_move_test();
+        }
+        #[cfg(windows)]
+        Data::YoloMoveTestStatus(_) => {
+            allow_err!(
+                stream
+                    .send(&Data::YoloMoveTestStatus(Some((
+                        crate::server::yolo_cursor::move_test_busy(),
+                        crate::server::yolo_cursor::move_test_log(),
+                    ))))
+                    .await
+            );
         }
         Data::Deployed => {
             crate::rendezvous_mediator::NEEDS_DEPLOY.store(false, Ordering::SeqCst);
@@ -2267,6 +2286,25 @@ pub async fn get_socks_ws() -> (Option<config::Socks5Server>, String) {
 pub fn get_proxy_status() -> bool {
     Config::get_socks().is_some()
 }
+#[cfg(windows)]
+pub async fn start_yolo_move_test() -> ResultType<()> {
+    connect(1_000, "")
+        .await?
+        .send(&Data::YoloMoveTest)
+        .await?;
+    Ok(())
+}
+
+#[cfg(windows)]
+pub async fn yolo_move_test_status() -> ResultType<(bool, String)> {
+    let mut stream = connect(1_000, "").await?;
+    stream.send(&Data::YoloMoveTestStatus(None)).await?;
+    match stream.next_timeout(1_000).await? {
+        Some(Data::YoloMoveTestStatus(Some(status))) => Ok(status),
+        _ => bail!("yolo move test status was not returned"),
+    }
+}
+
 #[tokio::main(flavor = "current_thread")]
 pub async fn test_rendezvous_server() -> ResultType<()> {
     set_data_async(&Data::TestRendezvousServer).await

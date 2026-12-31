@@ -2815,9 +2815,9 @@ pub fn main_get_common(key: String) -> String {
     } else if key == "local-permanent-password-set" {
         return ui_interface::is_local_permanent_password_set().to_string();
     } else if key == "yolo-cursor-move-test-log" {
-        return crate::server::yolo_cursor::move_test_log();
+        return yolo_move_test_log_from_ui();
     } else if key == "yolo-cursor-move-test-busy" {
-        return crate::server::yolo_cursor::move_test_busy().to_string();
+        return yolo_move_test_busy_from_ui().to_string();
     } else {
         if key.starts_with("download-data-") {
             let id = key.replace("download-data-", "");
@@ -2885,8 +2885,57 @@ fn verified_update_artifact_for_release_page_url(
     crate::updater::verified_update_artifact_for_release_page_url(release_page_url, query)
 }
 
+fn yolo_move_test_uses_server() -> bool {
+    #[cfg(windows)]
+    {
+        crate::platform::is_installed()
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+fn yolo_ui_runtime() -> hbb_common::anyhow::Result<hbb_common::tokio::runtime::Runtime> {
+    Ok(hbb_common::tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?)
+}
+
+fn yolo_move_test_log_from_ui() -> String {
+    #[cfg(windows)]
+    if yolo_move_test_uses_server() {
+        return match yolo_ui_runtime().and_then(|rt| rt.block_on(crate::ipc::yolo_move_test_status()))
+        {
+            Ok((_, log)) => log,
+            Err(err) => format!("读取服务端鼠标矫正测试失败: {err}"),
+        };
+    }
+    crate::server::yolo_cursor::move_test_log()
+}
+
+fn yolo_move_test_busy_from_ui() -> bool {
+    #[cfg(windows)]
+    if yolo_move_test_uses_server() {
+        return yolo_ui_runtime()
+            .and_then(|rt| rt.block_on(crate::ipc::yolo_move_test_status()))
+            .map(|(busy, _)| busy)
+            .unwrap_or(false);
+    }
+    crate::server::yolo_cursor::move_test_busy()
+}
+
 pub fn main_set_common(_key: String, _value: String) {
     if _key == "yolo-cursor-move-test" {
+        #[cfg(windows)]
+        if yolo_move_test_uses_server() {
+            if let Err(err) = yolo_ui_runtime()
+                .and_then(|rt| rt.block_on(crate::ipc::start_yolo_move_test()))
+            {
+                log::error!("yolo move test ipc failed: {}", err);
+            }
+            return;
+        }
         crate::server::yolo_cursor::start_move_test();
         return;
     }

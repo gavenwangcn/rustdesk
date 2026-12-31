@@ -1,6 +1,8 @@
 use std::time::Duration;
 
 pub const YOLO_INPUT: i32 = 640;
+pub const YOLO_SCREEN_WIDTH: i32 = 1024;
+pub const YOLO_SCREEN_HEIGHT: i32 = 768;
 pub const YOLO_CONF: f32 = 0.25;
 pub const YOLO_IOU: f32 = 0.45;
 pub const YOLO_CLASSES: usize = 8;
@@ -43,6 +45,49 @@ pub fn scale_error(err: i32, gain: f32) -> i32 {
     } else {
         step
     }
+}
+
+/// Driver relative units are not 1:1 with screen pixels. Divide the next
+/// request by the last observed pixel/unit ratio so the cursor does not
+/// overshoot and reverse.
+pub fn compensate_relative(step: i32, scale: f32) -> i32 {
+    if step == 0 {
+        return 0;
+    }
+    let scale = if scale.is_finite() {
+        scale.clamp(0.5, 3.0)
+    } else {
+        1.0
+    };
+    let out = (step as f32 / scale).round() as i32;
+    if out == 0 {
+        if step > 0 {
+            1
+        } else {
+            -1
+        }
+    } else {
+        out
+    }
+}
+
+pub fn update_move_scale(scale: f32, requested: i32, observed: i32, at_edge: bool) -> f32 {
+    let scale = if scale.is_finite() {
+        scale.clamp(0.5, 3.0)
+    } else {
+        1.0
+    };
+    if at_edge || requested.abs() < 8 || observed == 0 {
+        return scale;
+    }
+    if requested.signum() != observed.signum() {
+        return scale;
+    }
+    let sample = observed as f32 / requested as f32;
+    if !(0.4..=3.5).contains(&sample) {
+        return scale;
+    }
+    sample.clamp(0.5, 3.0)
 }
 
 pub fn nudge_step_range(lost_count: i32) -> (i32, i32) {
@@ -430,6 +475,7 @@ mod windows_impl {
     static READY_CV: Condvar = Condvar::new();
     static ENGINE: Mutex<Option<Engine>> = Mutex::new(None);
     static BUSY: AtomicBool = AtomicBool::new(false);
+    static PENDING_FIX: Mutex<Option<(i32, i32, i32, i32)>> = Mutex::new(None);
     static LOAD_FAILED: AtomicBool = AtomicBool::new(false);
     static FIX_LOG_LOCK: Mutex<()> = Mutex::new(());
     static TEST_BUSY: AtomicBool = AtomicBool::new(false);
@@ -807,6 +853,117 @@ mod windows_impl {
         }
     }
 
+    fn ensure_game_resolution(mode: Option<i32>) {
+        if !crate::is_server() {
+            return;
+        }
+        let displays = match scrap::Display::all() {
+            Ok(displays) => displays,
+            Err(err) => {
+                log::warn!(
+                    "yolo: cannot list displays for {YOLO_SCREEN_WIDTH}x{YOLO_SCREEN_HEIGHT}: {}",
+                    err
+                );
+                if let Some(mode) = mode {
+                    log_fix_event(
+                        mode,
+                        &format!(
+                            "cannot list displays for {YOLO_SCREEN_WIDTH}x{YOLO_SCREEN_HEIGHT}: {err}"
+                        ),
+                    );
+                }
+                return;
+            }
+        };
+        let Some(display) = displays
+            .iter()
+            .find(|display| display.is_primary())
+            .or_else(|| displays.first())
+        else {
+            log::warn!("yolo: no display for {YOLO_SCREEN_WIDTH}x{YOLO_SCREEN_HEIGHT}");
+            if let Some(mode) = mode {
+                log_fix_event(
+                    mode,
+                    &format!("no display for {YOLO_SCREEN_WIDTH}x{YOLO_SCREEN_HEIGHT}"),
+                );
+            }
+            return;
+        };
+        let name = display.name();
+        let current = crate::platform::current_resolution(&name).ok();
+        let before = current
+            .as_ref()
+            .map(|r| format!("{}x{}", r.width, r.height))
+            .unwrap_or_else(|| format!("{}x{}", display.width(), display.height()));
+        let virtual_w = unsafe { GetSystemMetrics(SM_CXVIRTUALSCREEN) };
+        let virtual_h = unsafe { GetSystemMetrics(SM_CYVIRTUALSCREEN) };
+        let read_line = format!(
+            "read resolution display={name} current={before} capture={}x{} virtual={virtual_w}x{virtual_h} target={YOLO_SCREEN_WIDTH}x{YOLO_SCREEN_HEIGHT}",
+            display.width(),
+            display.height()
+        );
+        log::info!("yolo: {read_line}");
+        if let Some(mode) = mode {
+            log_fix_event(mode, &read_line);
+        }
+        if current.as_ref().is_some_and(|r| {
+            r.width == YOLO_SCREEN_WIDTH && r.height == YOLO_SCREEN_HEIGHT
+        }) {
+            if let Some(mode) = mode {
+                log_fix_event(
+                    mode,
+                    &format!("display {name} already {YOLO_SCREEN_WIDTH}x{YOLO_SCREEN_HEIGHT}"),
+                );
+            }
+            return;
+        }
+        match crate::platform::change_resolution(
+            &name,
+            YOLO_SCREEN_WIDTH as usize,
+            YOLO_SCREEN_HEIGHT as usize,
+        ) {
+            Ok(()) => {
+                std::thread::sleep(Duration::from_millis(400));
+                let after = crate::platform::current_resolution(&name)
+                    .map(|r| format!("{}x{}", r.width, r.height))
+                    .unwrap_or_else(|_| "unknown".to_string());
+                let virtual_w = unsafe { GetSystemMetrics(SM_CXVIRTUALSCREEN) };
+                let virtual_h = unsafe { GetSystemMetrics(SM_CYVIRTUALSCREEN) };
+                log::info!(
+                    "yolo: display {} resolution {} -> {}",
+                    name,
+                    before,
+                    after
+                );
+                if let Some(mode) = mode {
+                    log_fix_event(
+                        mode,
+                        &format!(
+                            "display {name} resolution {before} -> {after} virtual={virtual_w}x{virtual_h}"
+                        ),
+                    );
+                }
+            }
+            Err(err) => {
+                log::error!(
+                    "yolo: failed to set display {} to {}x{}: {}",
+                    name,
+                    YOLO_SCREEN_WIDTH,
+                    YOLO_SCREEN_HEIGHT,
+                    err
+                );
+                if let Some(mode) = mode {
+                    log_fix_event(
+                        mode,
+                        &format!(
+                            "failed to set display {name} to {YOLO_SCREEN_WIDTH}x{YOLO_SCREEN_HEIGHT}: {err}"
+                        ),
+                    );
+                }
+            }
+        }
+    }
+
     pub fn preload() {
         START.call_once(|| {
             if yolo_should_open_dxkm(crate::is_server(), crate::platform::is_installed()) {
@@ -814,6 +971,7 @@ mod windows_impl {
                     log::warn!("yolo: dxkm driver not ready at startup: {}", err);
                 }
             }
+            ensure_game_resolution(None);
             log::info!("yolo: start loading model");
             if let Err(err) = std::thread::Builder::new()
                 .name("yolo-load".into())
@@ -1077,9 +1235,7 @@ mod windows_impl {
             if self.capturer.is_some() {
                 match self.grab() {
                     Ok(mut full) => {
-                        if self.method == "dxgi" {
-                            paint_cursor(&mut full);
-                        }
+                        paint_cursor(&mut full);
                         return Ok(full);
                     }
                     Err(err) => {
@@ -1091,11 +1247,20 @@ mod windows_impl {
             }
             self.method = "gdi-full";
             match capture_gdi_rect(self.origin_x, self.origin_y, self.width, self.height) {
-                Ok(full) => Ok(full),
+                Ok(mut full) => {
+                    paint_cursor(&mut full);
+                    Ok(full)
+                }
                 Err(err) => {
                     log::warn!("yolo: gdi full screen failed, fallback to virtual screen: {}", err);
                     self.method = "gdi-virtual";
-                    capture_virtual_screen()
+                    match capture_virtual_screen() {
+                        Ok(mut full) => {
+                            paint_cursor(&mut full);
+                            Ok(full)
+                        }
+                        Err(err) => Err(err),
+                    }
                 }
             }
         }
@@ -1571,12 +1736,19 @@ mod windows_impl {
             mode,
             &format!("correction start target=({x}, {y}) button={button}"),
         );
+        ensure_game_resolution(Some(mode));
         let mut capturer = LocalCapturer::open(x, y);
         log_fix_event(
             mode,
             &format!(
-                "local capturer method={} origin=({}, {}) size={}x{}",
-                capturer.method, capturer.origin_x, capturer.origin_y, capturer.width, capturer.height
+                "local capturer method={} origin=({}, {}) size={}x{} target={}x{}",
+                capturer.method,
+                capturer.origin_x,
+                capturer.origin_y,
+                capturer.width,
+                capturer.height,
+                YOLO_SCREEN_WIDTH,
+                YOLO_SCREEN_HEIGHT
             ),
         );
         log_fix_event(mode, &format!("dxkm mouse_move_to({x}, {y})"));
@@ -1596,7 +1768,10 @@ mod windows_impl {
         let mut lost_total = 0;
         let mut seen = 0;
         let mut rng = Rng::new();
-        let limit = 20 + 30 + 8;
+        let mut scale_x = 1.0f32;
+        let mut scale_y = 1.0f32;
+        let mut pending_move: Option<(i32, i32, i32, i32)> = None;
+        let limit = 20 + 30 + 8 + 8;
         for step in 0..limit {
             let started = Instant::now();
             let cap = match capturer.grab_yolo(last_x, last_y) {
@@ -1607,7 +1782,24 @@ mod windows_impl {
                     return;
                 }
             };
-            let cursor = cursor_pos()
+            let live = cursor_pos();
+            if let (Some((rx, ry, bx, by)), Some((cx, cy))) = (pending_move.take(), live) {
+                let at_edge = cx <= cap.origin_x
+                    || cy <= cap.origin_y
+                    || cx >= cap.origin_x + cap.width - 1
+                    || cy >= cap.origin_y + cap.height - 1;
+                scale_x = update_move_scale(scale_x, rx, cx - bx, at_edge);
+                scale_y = update_move_scale(scale_y, ry, cy - by, at_edge);
+                log_fix_event(
+                    mode,
+                    &format!(
+                        "move scale=({scale_x:.2}, {scale_y:.2}) requested=({rx}, {ry}) observed=({}, {})",
+                        cx - bx,
+                        cy - by
+                    ),
+                );
+            }
+            let cursor = live
                 .map(|(cx, cy)| format!("({cx}, {cy})"))
                 .unwrap_or_else(|| "unknown".to_string());
             log_fix_event(
@@ -1712,14 +1904,22 @@ mod windows_impl {
                     let gain = rng.gain();
                     let step_x = scale_error(err_x, gain);
                     let step_y = scale_error(err_y, gain);
+                    let send_x = compensate_relative(step_x, scale_x);
+                    let send_y = compensate_relative(step_y, scale_y);
                     log_fix_event(
                         mode,
-                        &format!("dxkm mouse_move_relative({step_x}, {step_y}) gain={gain:.2}"),
+                        &format!(
+                            "dxkm mouse_move_relative({send_x}, {send_y}) gain={gain:.2} want=({step_x}, {step_y}) scale=({scale_x:.2}, {scale_y:.2})"
+                        ),
                     );
-                    if let Err(err) = dxkm::mouse_move_relative(step_x, step_y) {
+                    let before = cursor_pos();
+                    if let Err(err) = dxkm::mouse_move_relative(send_x, send_y) {
                         log::error!("yolo: dxkm relative move failed: {}", err);
                         log_fix_event(mode, &format!("dxkm relative move failed: {err}"));
                         return;
+                    }
+                    if let Some((bx, by)) = before {
+                        pending_move = Some((send_x, send_y, bx, by));
                     }
                     if let Some((cx, cy)) = cursor_pos() {
                         log_fix_event(mode, &format!("after relative move cursor=({cx}, {cy})"));
@@ -1771,8 +1971,13 @@ mod windows_impl {
                     );
                     log_fix_event(mode, &format!("nudge steps={steps:?}"));
                     for (dx, dy) in steps {
-                        log_fix_event(mode, &format!("dxkm mouse_move_relative nudge({dx}, {dy})"));
-                        if let Err(err) = dxkm::mouse_move_relative(dx, dy) {
+                        let send_x = compensate_relative(dx, scale_x);
+                        let send_y = compensate_relative(dy, scale_y);
+                        log_fix_event(
+                            mode,
+                            &format!("dxkm mouse_move_relative nudge({send_x}, {send_y})"),
+                        );
+                        if let Err(err) = dxkm::mouse_move_relative(send_x, send_y) {
                             log::error!("yolo: dxkm nudge failed: {}", err);
                             log_fix_event(mode, &format!("dxkm nudge failed: {err}"));
                             return;
@@ -1800,18 +2005,44 @@ mod windows_impl {
             &format!("received cursor fix ({x}, {y}) button={button} mode={mode}"),
         );
         if BUSY.swap(true, Ordering::SeqCst) {
-            log::warn!("yolo: correction already running, drop ({}, {})", x, y);
+            if let Ok(mut pending) = PENDING_FIX.lock() {
+                *pending = Some((x, y, button, mode));
+            }
+            log::warn!("yolo: correction already running, queue ({}, {})", x, y);
             log_fix_event(
                 mode,
-                &format!("correction already running, drop ({x}, {y})"),
+                &format!("correction already running, queue ({x}, {y})"),
             );
             return;
         }
         if let Err(err) = std::thread::Builder::new()
             .name("yolo-fix".into())
             .spawn(move || {
-                run_fix(x, y, button, mode);
-                BUSY.store(false, Ordering::SeqCst);
+                let mut job = (x, y, button, mode);
+                loop {
+                    run_fix(job.0, job.1, job.2, job.3);
+                    let next = PENDING_FIX.lock().ok().and_then(|mut pending| pending.take());
+                    if let Some(next) = next {
+                        job = next;
+                        continue;
+                    }
+                    BUSY.store(false, Ordering::SeqCst);
+                    let queued = PENDING_FIX
+                        .lock()
+                        .ok()
+                        .map(|pending| pending.is_some())
+                        .unwrap_or(false);
+                    if queued && !BUSY.swap(true, Ordering::SeqCst) {
+                        if let Some(next) =
+                            PENDING_FIX.lock().ok().and_then(|mut pending| pending.take())
+                        {
+                            job = next;
+                            continue;
+                        }
+                        BUSY.store(false, Ordering::SeqCst);
+                    }
+                    break;
+                }
             })
         {
             BUSY.store(false, Ordering::SeqCst);
@@ -1855,6 +2086,7 @@ mod windows_impl {
     }
 
     fn run_move_test() {
+        ensure_game_resolution(Some(3));
         let origin_x = unsafe { GetSystemMetrics(SM_XVIRTUALSCREEN) };
         let origin_y = unsafe { GetSystemMetrics(SM_YVIRTUALSCREEN) };
         let width = unsafe { GetSystemMetrics(SM_CXVIRTUALSCREEN) };
@@ -1878,6 +2110,11 @@ mod windows_impl {
         }
         run_fix(x, y, 0, 3);
         BUSY.store(false, Ordering::SeqCst);
+        if let Some((px, py, button, mode)) =
+            PENDING_FIX.lock().ok().and_then(|mut pending| pending.take())
+        {
+            request_fix(px, py, button, mode);
+        }
         log_fix_event(3, "move test finished");
     }
 
@@ -1914,6 +2151,24 @@ mod tests {
         assert_eq!(scale_error(1, 0.2), 1);
         assert_eq!(scale_error(-1, 0.2), -1);
         assert_eq!(scale_error(0, 0.9), 0);
+    }
+
+    #[test]
+    fn relative_move_is_divided_by_observed_scale() {
+        assert_eq!(compensate_relative(-77, 1.0), -77);
+        assert_eq!(compensate_relative(-77, 1.84), -42);
+        assert_eq!(compensate_relative(1, 2.0), 1);
+        assert_eq!(compensate_relative(-1, 2.0), -1);
+        assert_eq!(compensate_relative(0, 2.0), 0);
+    }
+
+    #[test]
+    fn move_scale_follows_observed_ratio_and_ignores_edge() {
+        let scale = update_move_scale(1.0, -77, -142, false);
+        assert!((scale - 142.0 / 77.0).abs() < 0.01);
+        assert_eq!(update_move_scale(1.5, -77, -142, true), 1.5);
+        assert_eq!(update_move_scale(1.5, 2, 4, false), 1.5);
+        assert_eq!(update_move_scale(1.5, -20, 30, false), 1.5);
     }
 
     #[test]
@@ -2019,12 +2274,12 @@ mod tests {
     }
 
     #[test]
-    fn letterbox_covers_1280x960_full_screen() {
-        let lb = letterbox_params(1280, 960);
-        assert!((lb.gain - 0.5).abs() < 0.001);
+    fn letterbox_covers_1024x768_full_screen() {
+        let lb = letterbox_params(YOLO_SCREEN_WIDTH, YOLO_SCREEN_HEIGHT);
+        assert!((lb.gain - 0.625).abs() < 0.001);
         let mapped = map_box_to_image(320.0, 240.0, 20.0, 20.0, lb);
-        assert!(mapped.x1 >= 0.0 && mapped.x2 <= 1280.0);
-        assert!(mapped.y1 >= 0.0 && mapped.y2 <= 960.0);
+        assert!(mapped.x1 >= 0.0 && mapped.x2 <= YOLO_SCREEN_WIDTH as f32);
+        assert!(mapped.y1 >= 0.0 && mapped.y2 <= YOLO_SCREEN_HEIGHT as f32);
     }
 
     #[test]

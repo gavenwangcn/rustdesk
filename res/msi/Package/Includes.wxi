@@ -2,7 +2,7 @@
 <Include xmlns="http://wixtoolset.org/schemas/v4/wxs">
 
 	<!--$PreVarsStart$-->
-	<?define Version="1.5.6.29977438" ?>
+	<?define Version="1.6.8" ?>
 	<?define Manufacturer="Purslane Tech Pte. Ltd." ?>
 	<?define Product="RustDesk" ?>
 	<?define Description="RustDesk Installer" ?>
@@ -10,7 +10,7 @@
 	<?define RegKeyRoot=".$(var.ProductLower)" ?>
 	<?define RegKeyInstall="$(var.RegKeyRoot)\Install" ?>
 	<?define BuildDir="C:\work\rustdesk\rustdesk" ?>
-	<?define BuildDate="2026-12-30 23:23" ?>
+	<?define BuildDate="2026-12-31 12:00" ?>
 
 	<!-- The UpgradeCode must be consistent for each product. ! -->
 	<?define UpgradeCode = "d3dc41e3-3c37-5d52-bb47-f6673705c01b" ?>

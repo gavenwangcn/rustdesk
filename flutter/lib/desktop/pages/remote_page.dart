@@ -223,6 +223,12 @@ class _RemotePageState extends State<RemotePage>
     _blockableOverlayState.applyFfi(_ffi);
     // Call onSelected in post frame callback, since we cannot guarantee that the callback will not call setState.
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      final tabs = widget.tabController;
+      if (tabs != null &&
+          tabs.state.value.tabs.isNotEmpty &&
+          tabs.state.value.selectedTabInfo.key != widget.id) {
+        return;
+      }
       widget.tabController?.onSelected?.call(widget.id);
     });
 

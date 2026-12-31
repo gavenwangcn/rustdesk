@@ -416,7 +416,7 @@ pub mod client {
         let _ = session_id;
 
         let keyboard_mode = get_keyboard_mode_enum(keyboard_mode);
-        if is_long_press(&event) {
+        if modifier_press_already_held(&session_id, &event) {
             return;
         }
         let peer = session.peer_platform().to_lowercase();
@@ -807,6 +807,51 @@ fn stop_grab_loop() -> Result<(), rdev::GrabError> {
     #[cfg(target_os = "linux")]
     rdev::exit_grab_listen();
     Ok(())
+}
+
+fn modifier_slots() -> HashMap<Key, bool> {
+    let mut m = HashMap::new();
+    m.insert(Key::ShiftLeft, false);
+    m.insert(Key::ShiftRight, false);
+    m.insert(Key::ControlLeft, false);
+    m.insert(Key::ControlRight, false);
+    m.insert(Key::Alt, false);
+    m.insert(Key::AltGr, false);
+    m.insert(Key::MetaLeft, false);
+    m.insert(Key::MetaRight, false);
+    m
+}
+
+lazy_static::lazy_static! {
+    static ref SESSION_MODIFIERS: Mutex<HashMap<SessionID, HashMap<Key, bool>>> =
+        Mutex::new(HashMap::new());
+}
+
+/// A held modifier is a repeat only for the session that already received it.
+/// Screen-wall sync sends one physical Alt press to every peer; the global
+/// modifier map would drop that press after the first peer.
+pub fn modifier_press_already_held(session_id: &SessionID, event: &Event) -> bool {
+    let mut sessions = SESSION_MODIFIERS.lock().unwrap();
+    let state = sessions
+        .entry(*session_id)
+        .or_insert_with(modifier_slots);
+    match event.event_type {
+        EventType::KeyPress(key) => {
+            if let Some(down) = state.get_mut(&key) {
+                if *down {
+                    return true;
+                }
+                *down = true;
+            }
+        }
+        EventType::KeyRelease(key) => {
+            if let Some(down) = state.get_mut(&key) {
+                *down = false;
+            }
+        }
+        _ => {}
+    }
+    false
 }
 
 pub fn is_long_press(event: &Event) -> bool {
@@ -1785,7 +1830,41 @@ impl UnicodePacket {
 
 #[cfg(test)]
 mod tests {
-    use super::UnicodePacket;
+    use super::{modifier_press_already_held, UnicodePacket};
+    use hbb_common::SessionID;
+    use rdev::{Event, EventType, Key};
+    use std::time::SystemTime;
+
+    fn key_event(kind: EventType) -> Event {
+        Event {
+            time: SystemTime::now(),
+            unicode: None,
+            platform_code: 0,
+            position_code: 0,
+            event_type: kind,
+            usb_hid: 0,
+            #[cfg(any(target_os = "windows", target_os = "macos"))]
+            extra_data: 0,
+        }
+    }
+
+    #[test]
+    fn alt_press_is_forwarded_to_every_session() {
+        let first = SessionID::from_u128(1);
+        let second = SessionID::from_u128(2);
+        let alt_down = key_event(EventType::KeyPress(Key::Alt));
+        let alt_up = key_event(EventType::KeyRelease(Key::Alt));
+        let letter = key_event(EventType::KeyPress(Key::KeyE));
+
+        assert!(!modifier_press_already_held(&first, &alt_down));
+        assert!(!modifier_press_already_held(&second, &alt_down));
+        assert!(modifier_press_already_held(&first, &alt_down));
+        assert!(!modifier_press_already_held(&first, &letter));
+        assert!(!modifier_press_already_held(&second, &letter));
+
+        assert!(!modifier_press_already_held(&first, &alt_up));
+        assert!(!modifier_press_already_held(&first, &alt_down));
+    }
 
     #[test]
     fn unicode_packets_preserve_bmp_and_surrogate_pairs() {
